@@ -11,6 +11,7 @@ export interface StudioSavePayload {
   isEditMode: boolean;
   songId?: string | null;
   youtubeId: string;
+  instrumentalYoutubeId?: string | null;
   title: string;
   artist: string;
   languageCode: string;
@@ -71,6 +72,7 @@ export function useStudioSongPersistence(apiBase = "") {
     const dto: UpdateSongDto = {
       title: payload.title,
       artist: payload.artist,
+      instrumentalYoutubeId: payload.instrumentalYoutubeId,
       languageCode: payload.languageCode,
       videoStartMs: payload.videoStartMs,
       videoEndMs: payload.videoEndMs,
@@ -96,6 +98,7 @@ export function useStudioSongPersistence(apiBase = "") {
   async function createNewSong(payload: StudioSavePayload, lyrics: LyricsData) {
     const dto: CreateSongDto = {
       youtubeId: payload.youtubeId,
+      instrumentalYoutubeId: payload.instrumentalYoutubeId,
       title: payload.title,
       artist: payload.artist,
       languageCode: payload.languageCode,

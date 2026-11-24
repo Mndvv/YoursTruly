@@ -25,10 +25,18 @@ const emit = defineEmits<(e: "delete", id: string, title: string) => void>();
         width="480"
         height="360"
       />
-      <!-- Language badge: functional label for quick scanning -->
-      <span class="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-black/80 text-white border border-gray-700">
-        {{ song.languageCode.toUpperCase() }}
-      </span>
+      <!-- Language badge and Karaoke badge -->
+      <div class="absolute top-2 right-2 flex items-center gap-1">
+        <span
+          v-if="song.instrumentalYoutubeId"
+          class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-950/90 text-emerald-300 border border-emerald-600/60 backdrop-blur-sm"
+        >
+          Karaoke
+        </span>
+        <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-black/80 text-white border border-gray-700">
+          {{ song.languageCode.toUpperCase() }}
+        </span>
+      </div>
     </div>
 
     <div class="p-4 flex-1 flex flex-col justify-between">
