@@ -1,9 +1,9 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 15: Mobile YouTube Iframe Embed Optimization & Error 150 Recovery
-- **Active Task:** [x] Phase 15 complete — Configured mobile playsinline, origin & strict-origin referrer, plus YouTubeErrorOverlay fallback for videos with disabled embedding
-- **Last Updated:** 2026-11-24
+- **Current Phase:** Phase 17: Karaoke & Duet Engine with Automatic Instrumental Discovery
+- **Active Task:** [x] Phase 17 complete — Built automated YouTube instrumental discovery, Duet line partitioner, KaraokeTeleprompter, DuetSingerBadge, and PreGameLobby Karaoke integration.
+- **Last Updated:** 2026-11-25
 
 ---
 
@@ -327,6 +327,25 @@
 - [x] **Automatic Zero-Config Domain Redirection (Server & Client):** Added `apps/web/server/middleware/domainRedirect.ts` (Nitro server 302 redirect) and `apps/web/app/plugins/domainRedirect.client.ts` (instant client replacement). When accessed via any private IP (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`), requests are automatically and transparently redirected to `<ip>.sslip.io:<port>`. When already on a real domain or localhost, requests pass through completely untouched.
 - [x] **No Godmode Compliance:** Kept `domainRedirect.ts` at 17 lines, `domainRedirect.client.ts` at 15 lines, `YouTubePlayer.vue` at 184 lines, and `YouTubeErrorOverlay.vue` at 64 lines, strictly within the 200-line hard limit.
 - [x] **Production Verification:** Nuxt 4 build clean, all 60 tests passing, 0 Biome errors across 120 files, Docker web container rebuilt and healthy.
+
+---
+
+## Phase 17: Karaoke & Duet Engine with Automatic Instrumental Discovery [COMPLETED]
+
+**Completed:** 2026-11-25
+
+### Completed Checklist
+- [x] **Schema & Storage Extensions:** Extended `SongDetailDto`, `CreateSongDto`, `UpdateSongDto`, and SQLite/Postgres schemas with `instrumentalYoutubeId` and `singer: 1 | 2 | "both"` on `LyricLineData`. Added automatic database migration for existing SQLite stores.
+- [x] **Automatic Instrumental Finder (`InstrumentalFinderService`):** Built multi-query YouTube search service scoring candidates for `"instrumental"`, `"off vocal"`, `"karaoke"`, and `"backing track"`, penalizing vocal covers/remixes, and checking duration tolerance ($\pm 2$s). Exposed via `GET /api/youtube/find-instrumental`.
+- [x] **Sync Studio Instrumental Discovery:** Integrated auto-discovery in `useSyncStudio.ts` to query matching instrumentals in parallel with lyrics search upon pasting a video link. Built `InstrumentalTrackSelector.vue` to inspect, change, or unlink instrumentals with single-click ease.
+- [x] **Duet Song Partitioner (`DuetLinePartitioner`):** Built pure domain engine in `packages/core` that automatically parses singer tags (`[Singer 1]`, `[Singer 2]`, `[Both]`) or structurally assigns verses and repeated chorus lines (chorus $\rightarrow$ both, verses $\rightarrow$ alternating singers). 100% unit test coverage.
+- [x] **Karaoke UI Suite:**
+  - Built `DuetSingerBadge.vue` with color-coded singer turn badges (Cyan for Singer 1, Violet for Singer 2, Gold for Together).
+  - Built `KaraokeTeleprompter.vue` with high-contrast, large-format lyrics, progressive syllable/word timing highlight sweep, and up-next line previews.
+  - Built `KaraokeActiveArea.vue` seamlessly managing synchronized video playback (switching to the clean instrumental video when linked, or original with one-click toggle).
+  - Built `GameModeSelector.vue` and `GameplayGameArea.vue` in `PreGameLobby.vue` and `GameplayContainer.vue` supporting Choice, Write, Full Karaoke, and Duet modes.
+- [x] **Strict No Godmode Compliance:** Every file strictly $\le 190$ lines across all `.ts` and `.vue` files.
+- [x] **Production Verification:** All 66 tests passing, 0 Biome errors across 132 files, Docker `yourstruly-web-1` and `yourstruly-api-1` rebuilt and healthy.
 
 ---
 
