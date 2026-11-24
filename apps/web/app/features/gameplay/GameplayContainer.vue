@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { PhArrowLeft, PhGear } from "@phosphor-icons/vue";
 import type { SongDetailDto } from "@yourstruly/contracts";
-import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
-import { ref } from "vue";
-import ChoiceGrid from "../../components/game/ChoiceGrid.vue";
-import GameplayBanner from "../../components/game/GameplayBanner.vue";
+import type { PauseMode } from "@yourstruly/core";
+import { computed, ref } from "vue";
+import type { PlayMode } from "../../components/game/GameModeSelector.vue";
+import GameplayGameArea from "../../components/game/GameplayGameArea.vue";
 import MobileKeyboardToolbar from "../../components/game/MobileKeyboardToolbar.vue";
-import PreGameLobby from "../../components/game/PreGameLobby.vue";
-import ScoreBar from "../../components/game/ScoreBar.vue";
-import WriteInput from "../../components/game/WriteInput.vue";
-import LyricDisplay from "../../components/player/LyricDisplay.vue";
+import PreGameLobby, { type StartPayload } from "../../components/game/PreGameLobby.vue";
+import KaraokeActiveArea from "../../components/karaoke/KaraokeActiveArea.vue";
 import YouTubePlayer from "../../components/player/YouTubePlayer.vue";
 import { useGameplaySession } from "../../composables/useGameplaySession";
 import { useVirtualKeyboard } from "../../composables/useVirtualKeyboard";
@@ -20,9 +18,14 @@ const { isKeyboardOpen, keyboardHeight, dismissKeyboard } = useVirtualKeyboard()
 
 const isGameStarted = ref(false);
 const isPaused = ref(false);
+const activePlayMode = ref<PlayMode>("choice");
 const bannerNotice = ref<string | null>(null);
 const playerRef = ref<{ pause: () => void; play: () => void; seekTo: (s: number) => void } | null>(
   null,
+);
+
+const isKaraokeMode = computed(
+  () => activePlayMode.value === "karaoke" || activePlayMode.value === "duet",
 );
 
 function showBanner(msg: string, ms = 2200) {
@@ -39,27 +42,21 @@ function checkResumeAfterSolve(solved: boolean) {
   }
 }
 
-interface StartConfig {
-  mode: "write" | "choice";
-  difficulty: DifficultyLevel;
-  pauseMode: PauseMode;
-  ignoreSymbols?: boolean;
-  debounceDoubleLetters?: boolean;
-}
-
-function onStartGame(c: StartConfig) {
-  game.gameMode.value = c.mode;
+function onStartGame(c: StartPayload) {
+  activePlayMode.value = c.mode;
+  if (c.mode === "write" || c.mode === "choice") {
+    game.gameMode.value = c.mode;
+  }
   game.difficulty.value = c.difficulty;
   game.pauseMode.value = c.pauseMode;
-  if (c.ignoreSymbols !== undefined) game.ignoreSymbols.value = c.ignoreSymbols;
-  if (c.debounceDoubleLetters !== undefined)
-    game.debounceDoubleLetters.value = c.debounceDoubleLetters;
+  game.ignoreSymbols.value = c.ignoreSymbols;
+  game.debounceDoubleLetters.value = c.debounceDoubleLetters;
   isGameStarted.value = true;
   isPaused.value = false;
 }
 
 function onTimeUpdate(timeMs: number) {
-  if (!isGameStarted.value) return;
+  if (!isGameStarted.value || isKaraokeMode.value) return;
   game.onPlaybackTick(timeMs, {
     onAutoPause: () => {
       isPaused.value = true;
@@ -94,12 +91,19 @@ function replayCurrentLine() {
   <PreGameLobby
     v-if="!isGameStarted"
     :song="song"
-    :initial-mode="game.gameMode.value"
+    :initial-mode="activePlayMode"
     :initial-difficulty="game.difficulty.value"
     :initial-pause-mode="game.pauseMode.value"
     :initial-ignore-symbols="game.ignoreSymbols.value"
     :initial-debounce-double-letters="game.debounceDoubleLetters.value"
     @start="onStartGame"
+  />
+
+  <KaraokeActiveArea
+    v-else-if="isKaraokeMode"
+    :song="song"
+    :game-mode="activePlayMode as ('karaoke' | 'duet')"
+    @exit="isGameStarted = false"
   />
 
   <div
@@ -122,7 +126,7 @@ function replayCurrentLine() {
       </button>
     </div>
 
-    <!-- Video Player (compact & proportional to fit viewport with zero overlap) -->
+    <!-- Video Player -->
     <div class="w-full flex justify-center">
       <div class="w-full max-w-[380px] sm:max-w-[440px] aspect-video">
         <YouTubePlayer
@@ -140,58 +144,15 @@ function replayCurrentLine() {
       </div>
     </div>
 
-    <ScoreBar
-      :score="game.score.value"
-      :streak="game.streak.value"
-      :difficulty="game.difficulty.value"
-      :pause-mode="game.pauseMode.value"
-      :game-mode="game.gameMode.value"
-      :success-count="game.successCount.value"
-      :fail-count="game.failCount.value"
-      :ignore-symbols="game.ignoreSymbols.value"
-      :debounce-double-letters="game.debounceDoubleLetters.value"
-      @cycle-pause-mode="cyclePauseMode"
-      @change-mode="(m) => game.gameMode.value = m"
-      @toggle-ignore-symbols="() => game.ignoreSymbols.value = !game.ignoreSymbols.value"
-      @toggle-debounce="() => game.debounceDoubleLetters.value = !game.debounceDoubleLetters.value"
-    />
-
-    <GameplayBanner
-      :banner-notice="bannerNotice"
+    <!-- Gameplay Area (Score, Banner, Lyrics, Write/Choice Input) -->
+    <GameplayGameArea
+      :game="game"
       :is-paused="isPaused"
+      :banner-notice="bannerNotice"
       @replay="replayCurrentLine"
+      @resume="checkResumeAfterSolve(true)"
+      @cycle-pause="cyclePauseMode"
     />
-
-    <LyricDisplay
-      :active-line="game.activeLine.value"
-      :active-word-id="game.activeWord.value?.id"
-      :gap-ids="game.gapIds.value"
-      :solved-gap-ids="game.solvedGapIds.value"
-      :failed-gap-ids="game.failedGapIds.value"
-      :current-hint="game.currentHint.value"
-      :is-game-active="true"
-    />
-
-    <div class="flex flex-col items-center justify-center py-2">
-      <WriteInput
-        v-if="game.gameMode.value === 'write'"
-        :model-value="game.currentInput.value"
-        :has-error="game.inputHasError.value"
-        :target-word="game.activeWord.value?.text"
-        :debounce-double-letters="game.debounceDoubleLetters.value"
-        @update:model-value="(val) => { game.onInputChange(val); checkResumeAfterSolve(true); }"
-        @submit="checkResumeAfterSolve(game.submitAnswer(false))"
-        @replay="replayCurrentLine"
-        @hint="game.giveHint"
-      />
-      <ChoiceGrid
-        v-else
-        :choices="game.activeChoices.value"
-        :wrong-choices="game.wrongChoices.value"
-        @select="(c) => checkResumeAfterSolve(game.selectChoice(c))"
-        @hint="game.giveHint"
-      />
-    </div>
 
     <!-- Floating Virtual Keyboard Toolbar on Mobile -->
     <MobileKeyboardToolbar v-if="isKeyboardOpen" @dismiss="dismissKeyboard" />

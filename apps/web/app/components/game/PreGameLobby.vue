@@ -2,22 +2,22 @@
 import {
   PhArrowLeft,
   PhCheck,
-  PhPenNib,
+  PhMicrophoneStage,
   PhPencilSimple,
   PhPlay,
   PhShieldCheck,
-  PhSquaresFour,
   PhTextbox,
 } from "@phosphor-icons/vue";
 import type { SongDetailDto } from "@yourstruly/contracts";
 import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import AppButton from "../ui/AppButton.vue";
+import GameModeSelector, { type PlayMode } from "./GameModeSelector.vue";
 import PauseModeSelector from "./PauseModeSelector.vue";
 
 interface Props {
   song: SongDetailDto;
-  initialMode?: "write" | "choice";
+  initialMode?: PlayMode;
   initialDifficulty?: DifficultyLevel;
   initialPauseMode?: PauseMode;
   initialIgnoreSymbols?: boolean;
@@ -32,8 +32,8 @@ const props = withDefaults(defineProps<Props>(), {
   initialDebounceDoubleLetters: true,
 });
 
-interface StartPayload {
-  mode: "write" | "choice";
+export interface StartPayload {
+  mode: PlayMode;
   difficulty: DifficultyLevel;
   pauseMode: PauseMode;
   ignoreSymbols: boolean;
@@ -41,11 +41,15 @@ interface StartPayload {
 }
 const emit = defineEmits<(e: "start", config: StartPayload) => void>();
 
-const selectedMode = ref<"write" | "choice">(props.initialMode);
+const selectedMode = ref<PlayMode>(props.initialMode);
 const selectedDifficulty = ref<DifficultyLevel>(props.initialDifficulty);
 const selectedPauseMode = ref<PauseMode>(props.initialPauseMode);
 const selectedIgnoreSymbols = ref(props.initialIgnoreSymbols);
 const selectedDebounce = ref(props.initialDebounceDoubleLetters);
+
+const isKaraokeMode = computed(
+  () => selectedMode.value === "karaoke" || selectedMode.value === "duet",
+);
 
 const difficultyOptions: Array<{ level: DifficultyLevel; label: string; badge: string }> = [
   { level: "beginner", label: "Beginner", badge: "10% Gaps" },
@@ -58,7 +62,7 @@ function handleStart() {
   emit("start", {
     mode: selectedMode.value,
     difficulty: selectedDifficulty.value,
-    pauseMode: selectedPauseMode.value,
+    pauseMode: isKaraokeMode.value ? "continuous" : selectedPauseMode.value,
     ignoreSymbols: selectedIgnoreSymbols.value,
     debounceDoubleLetters: selectedDebounce.value,
   });
@@ -85,46 +89,32 @@ function handleStart() {
       </div>
     </div>
 
-    <!-- 1. Game Mode -->
-    <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-semibold text-gray-400">1. Game Mode</label>
-      <div class="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          class="p-3 rounded-xl border-2 text-left transition flex items-center justify-between min-h-[64px]"
-          :class="[selectedMode === 'choice' ? 'border-violet-500 bg-violet-950/40 text-white' : 'border-gray-800 bg-gray-900 text-gray-300']"
-          @click="selectedMode = 'choice'"
-        >
-          <div class="flex items-center gap-2">
-            <PhSquaresFour :size="16" weight="bold" aria-hidden="true" class="shrink-0" />
-            <div>
-              <div class="font-bold text-sm">Choice Mode</div>
-              <p class="text-[11px] text-gray-400">Tap 1 of 4 choices</p>
-            </div>
-          </div>
-          <PhCheck v-if="selectedMode === 'choice'" :size="16" weight="bold" class="text-violet-400 shrink-0 ml-1" aria-hidden="true" />
-        </button>
+    <!-- 1. Game & Karaoke Mode -->
+    <GameModeSelector
+      v-model="selectedMode"
+      :has-instrumental="Boolean(song.instrumentalYoutubeId)"
+    />
 
-        <button
-          type="button"
-          class="p-3 rounded-xl border-2 text-left transition flex items-center justify-between min-h-[64px]"
-          :class="[selectedMode === 'write' ? 'border-violet-500 bg-violet-950/40 text-white' : 'border-gray-800 bg-gray-900 text-gray-300']"
-          @click="selectedMode = 'write'"
-        >
-          <div class="flex items-center gap-2">
-            <PhPenNib :size="16" weight="bold" aria-hidden="true" class="shrink-0" />
-            <div>
-              <div class="font-bold text-sm">Write Mode</div>
-              <p class="text-[11px] text-gray-400">Fast auto-submit typing</p>
-            </div>
-          </div>
-          <PhCheck v-if="selectedMode === 'write'" :size="16" weight="bold" class="text-violet-400 shrink-0 ml-1" aria-hidden="true" />
-        </button>
+    <!-- Karaoke Mode info banner -->
+    <div
+      v-if="isKaraokeMode"
+      class="p-3.5 rounded-xl border border-violet-500/30 bg-violet-950/30 flex items-center gap-3 text-xs text-gray-300"
+    >
+      <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/20 text-violet-300 shrink-0">
+        <PhMicrophoneStage :size="18" weight="bold" aria-hidden="true" />
+      </div>
+      <div>
+        <p class="font-semibold text-white">
+          {{ selectedMode === 'duet' ? 'Duet Mode Active' : 'Full Karaoke Active' }}
+        </p>
+        <p class="text-[11px] text-gray-400">
+          {{ song.instrumentalYoutubeId ? 'Using auto-linked instrumental video.' : 'Playing official track with sing-along teleprompter.' }}
+        </p>
       </div>
     </div>
 
-    <!-- 2. Difficulty -->
-    <div class="flex flex-col gap-1.5">
+    <!-- 2. Difficulty (Only for gameplay mode) -->
+    <div v-if="!isKaraokeMode" class="flex flex-col gap-1.5">
       <label class="text-xs font-semibold text-gray-400">2. Difficulty Level</label>
       <div class="grid grid-cols-2 gap-2">
         <button
@@ -144,11 +134,11 @@ function handleStart() {
       </div>
     </div>
 
-    <!-- 3. Pause mode -->
-    <PauseModeSelector v-model="selectedPauseMode" />
+    <!-- 3. Pause mode (Only for gameplay mode) -->
+    <PauseModeSelector v-if="!isKaraokeMode" v-model="selectedPauseMode" />
 
-    <!-- Preferences -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <!-- Preferences (Only for gameplay mode) -->
+    <div v-if="!isKaraokeMode" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <label class="flex items-center gap-2.5 p-2.5 bg-gray-900 border border-gray-800 rounded-xl cursor-pointer hover:border-gray-700 transition min-h-[52px]">
         <input v-model="selectedIgnoreSymbols" type="checkbox" class="w-4 h-4 rounded text-violet-600 bg-gray-800 border-gray-700 shrink-0" />
         <div class="flex-1 text-xs flex items-center gap-1.5">
@@ -174,7 +164,7 @@ function handleStart() {
     <div class="flex flex-col gap-2 pt-1">
       <AppButton size="lg" variant="primary" class="w-full" @click="handleStart">
         <PhPlay :size="18" weight="fill" aria-hidden="true" />
-        Start Playing
+        {{ isKaraokeMode ? 'Start Sing-Along' : 'Start Playing' }}
       </AppButton>
       <div class="flex items-center justify-between px-1">
         <NuxtLink to="/" class="text-xs text-gray-500 hover:text-gray-300 flex items-center gap-1 min-h-[36px]">
