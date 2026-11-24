@@ -3,6 +3,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 export const songsTable = sqliteTable("songs", {
   id: text("id").primaryKey(),
   youtubeId: text("youtube_id").notNull(),
+  instrumentalYoutubeId: text("instrumental_youtube_id"),
   title: text("title").notNull(),
   artist: text("artist").notNull(),
   languageCode: text("language_code").notNull().default("en"),

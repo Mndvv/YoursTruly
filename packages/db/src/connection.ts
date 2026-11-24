@@ -20,6 +20,7 @@ export function createSqliteDb(databasePath = ":memory:") {
     CREATE TABLE IF NOT EXISTS songs (
       id TEXT PRIMARY KEY,
       youtube_id TEXT NOT NULL,
+      instrumental_youtube_id TEXT,
       title TEXT NOT NULL,
       artist TEXT NOT NULL,
       language_code TEXT NOT NULL DEFAULT 'en',
@@ -33,6 +34,12 @@ export function createSqliteDb(databasePath = ":memory:") {
       updated_at TEXT NOT NULL
     );
   `);
+
+  try {
+    sqlite.run("ALTER TABLE songs ADD COLUMN instrumental_youtube_id TEXT;");
+  } catch (_) {
+    // Column already exists
+  }
 
   sqlite.run(`
     CREATE TABLE IF NOT EXISTS song_revisions (

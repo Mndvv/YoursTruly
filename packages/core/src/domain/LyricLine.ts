@@ -8,6 +8,7 @@ export interface LyricLineConfig {
   endMs: number | null;
   text: string;
   transliteration?: string | null;
+  singer?: 1 | 2 | "both";
   words: WordToken[];
 }
 
@@ -17,6 +18,7 @@ export class LyricLine {
   private readonly end: TimestampMs | null;
   private readonly text: string;
   private readonly transliteration: string | null;
+  private readonly singer: 1 | 2 | "both" | undefined;
   private readonly words: readonly WordToken[];
 
   constructor(config: LyricLineConfig) {
@@ -25,6 +27,7 @@ export class LyricLine {
     this.start = config.startMs !== null ? TimestampMs.from(config.startMs) : null;
     this.end = config.endMs !== null ? TimestampMs.from(config.endMs) : null;
     this.transliteration = config.transliteration ?? null;
+    this.singer = config.singer;
     this.words = [...config.words];
   }
 
@@ -48,6 +51,10 @@ export class LyricLine {
     return this.transliteration;
   }
 
+  public getSinger(): 1 | 2 | "both" | undefined {
+    return this.singer;
+  }
+
   public getWords(): readonly WordToken[] {
     return this.words;
   }
@@ -59,6 +66,7 @@ export class LyricLine {
       startMs: this.start ? this.start.add(deltaMs).getValue() : null,
       endMs: this.end ? this.end.add(deltaMs).getValue() : null,
       transliteration: this.transliteration,
+      singer: this.singer,
       words: this.words.map((w) => w.shift(deltaMs)),
     });
   }
@@ -70,6 +78,7 @@ export class LyricLine {
       startMs: this.getStartMs(),
       endMs: this.getEndMs(),
       transliteration: this.transliteration,
+      singer: this.singer,
       words: this.words.map((w) => w.toData()),
     };
   }
@@ -81,6 +90,7 @@ export class LyricLine {
       startMs: data.startMs,
       endMs: data.endMs,
       transliteration: data.transliteration,
+      singer: data.singer,
       words: data.words.map((w) => WordToken.fromData(w)),
     });
   }

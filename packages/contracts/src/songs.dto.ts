@@ -3,6 +3,7 @@ import { LyricsDataSchema } from "./lyrics.schema";
 
 export const CreateSongDtoSchema = z.object({
   youtubeId: z.string().min(1).max(32),
+  instrumentalYoutubeId: z.string().max(32).nullable().optional(),
   title: z.string().min(1).max(256),
   artist: z.string().min(1).max(256),
   languageCode: z.string().min(2).max(10).default("en"),
@@ -17,6 +18,7 @@ export type CreateSongDto = z.infer<typeof CreateSongDtoSchema>;
 export const UpdateSongDtoSchema = z.object({
   title: z.string().min(1).max(256).optional(),
   artist: z.string().min(1).max(256).optional(),
+  instrumentalYoutubeId: z.string().max(32).nullable().optional(),
   languageCode: z.string().min(2).max(10).optional(),
   videoStartMs: z.number().int().nonnegative().optional(),
   videoEndMs: z.number().int().nonnegative().nullable().optional(),
@@ -31,6 +33,7 @@ export type UpdateSongDto = z.infer<typeof UpdateSongDtoSchema>;
 export const SongSummaryDtoSchema = z.object({
   id: z.string(),
   youtubeId: z.string(),
+  instrumentalYoutubeId: z.string().nullable().optional(),
   title: z.string(),
   artist: z.string(),
   languageCode: z.string(),

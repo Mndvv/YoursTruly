@@ -32,3 +32,6 @@ export * from "./gameplay/GameplayScorer";
 // Transliteration
 export * from "./transliteration/ITransliterationProvider";
 export * from "./transliteration/TransliterationResolver";
+
+// Karaoke
+export * from "./karaoke/DuetLinePartitioner";

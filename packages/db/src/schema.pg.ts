@@ -3,6 +3,7 @@ import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 export const pgSongsTable = pgTable("songs", {
   id: text("id").primaryKey(),
   youtubeId: text("youtube_id").notNull(),
+  instrumentalYoutubeId: text("instrumental_youtube_id"),
   title: text("title").notNull(),
   artist: text("artist").notNull(),
   languageCode: text("language_code").notNull().default("en"),
