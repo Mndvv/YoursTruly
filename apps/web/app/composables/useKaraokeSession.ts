@@ -1,5 +1,10 @@
 import type { LyricLineData, SongDetailDto } from "@yourstruly/contracts";
-import { DualPlayerSyncController, DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
+import {
+  DualPlayerSyncController,
+  DuetLinePartitioner,
+  DuetTurnResolver,
+  SyncClockEngine,
+} from "@yourstruly/core";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type YouTubePlayer from "../components/player/YouTubePlayer.vue";
 import { useInstrumentalAutoFetch } from "./useInstrumentalAutoFetch";
@@ -9,6 +14,7 @@ type GameMode = "karaoke" | "duet";
 
 export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
   const partitioner = new DuetLinePartitioner();
+  const turnResolver = new DuetTurnResolver();
   const syncEngine = new SyncClockEngine();
   const syncController = new DualPlayerSyncController();
 
@@ -65,19 +71,13 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     return currentLine.value ? (currentLine.value.singer ?? 1) : "interlude";
   });
 
-  const primaryVol = computed(() => {
-    if (isArtistDuet.value && effectiveInstrumentalId.value) {
-      return activeDuetSinger.value === 2 ? 0 : 100;
-    }
-    return 100;
+  const activeTrackSource = computed(() => {
+    if (!isArtistDuet.value || !effectiveInstrumentalId.value) return "artist";
+    return turnResolver.resolve(partitionedLines.value, currentTimeMs.value, song.globalOffsetMs);
   });
 
-  const instrumentalVol = computed(() => {
-    if (isArtistDuet.value && effectiveInstrumentalId.value) {
-      return activeDuetSinger.value === 2 ? 100 : 0;
-    }
-    return 100;
-  });
+  const primaryVol = computed(() => (activeTrackSource.value === "instrumental" ? 0 : 100));
+  const instrumentalVol = computed(() => (activeTrackSource.value === "instrumental" ? 100 : 0));
 
   watch([primaryVol, instrumentalVol], ([pv, iv]) => syncController.applyVolumes(pv, iv));
 
@@ -118,11 +118,13 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
         getTimeMs: () => primaryRef.value?.getTimeMs() ?? 0,
         seekTo: (s) => primaryRef.value?.seekTo(s),
         setVolume: (v) => primaryRef.value?.setVolume(v),
+        setPlaybackRate: (r) => primaryRef.value?.setPlaybackRate(r),
       },
       {
         getTimeMs: () => instrumentalRef.value?.getTimeMs() ?? 0,
         seekTo: (s) => instrumentalRef.value?.seekTo(s),
         setVolume: (v) => instrumentalRef.value?.setVolume(v),
+        setPlaybackRate: (r) => instrumentalRef.value?.setPlaybackRate(r),
       },
       song.videoStartMs ?? 0,
       onInstrumentalError,

@@ -124,6 +124,7 @@ defineExpose({
   seekTo: (s: number) => player?.seekTo?.(s, true),
   getTimeMs: () => Math.round((player?.getCurrentTime?.() ?? 0) * 1000),
   setVolume: (v: number) => player?.setVolume?.(v),
+  setPlaybackRate: (r: number) => player?.setPlaybackRate?.(r),
 });
 
 watch(

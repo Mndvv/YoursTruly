@@ -1,8 +1,8 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 22: Dual-Player Vocal Stripper Sync Engine
-- **Active Task:** [x] Phase 22 complete — Dual-player crossfade sync delivers true client-side vocal stripping (DualPlayerSyncController with 350ms drift correction, useKaraokeSession composable, KaraokeActiveArea refactored to 153 lines).
+- **Current Phase:** Phase 23: Seamless Vocal Stripping & Tick-Free Sync Optimization
+- **Active Task:** [x] Phase 23 complete — Eliminated mid-verse cutbacks, hard-cut blank tics, and seek stutters via DuetTurnResolver (turn-hold + 350ms pre-roll + 400ms post-hold), smooth 160ms crossfading, and playbackRate micro-nudge sync.
 - **Last Updated:** 2026-11-25
 
 ---

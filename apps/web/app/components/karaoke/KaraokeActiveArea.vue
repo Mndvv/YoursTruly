@@ -111,7 +111,7 @@ const {
           :video-id="activeVideoId"
           :start-ms="song.videoStartMs"
           :end-ms="song.videoEndMs"
-          :volume="primaryVol"
+          :volume="isArtistDuet && effectiveInstrumentalId ? undefined : 100"
           :is-paused="isPaused"
           autoplay
           show-controls
@@ -131,7 +131,7 @@ const {
             :video-id="effectiveInstrumentalId"
             :start-ms="song.videoStartMs"
             :end-ms="song.videoEndMs"
-            :volume="instrumentalVol"
+            :volume="undefined"
             :is-paused="isPaused"
             autoplay
             @error="onInstrumentalError"
