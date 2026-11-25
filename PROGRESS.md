@@ -1,13 +1,19 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 20: Strict Artist Matching & Duet With Real Artist Engine
-- **Active Task:** [x] Phase 20 complete — Implemented strict artist matching (+60/-60 scoring) resolving artist collisions (e.g. yung kai's "blue" vs Billie Eilish) and built "Duet With Real Artist" engine with dynamic line-by-line vocal takeover.
+- **Current Phase:** Phase 21: Real-Time Web Audio Vocal Stripper Engine (Zero Volume Attenuation)
+- **Active Task:** [x] Phase 21 complete — Implemented raw audio stream proxy (`GET /api/youtube/audio`) and client-side Web Audio DSP center-channel phase inversion (`RealtimeVocalStripperEngine`) to strip vocals in real-time while keeping instruments at 100% volume.
 - **Last Updated:** 2026-11-25
 
 ---
 
 ## Roadmap & Milestones Checklist
+
+### Phase 21: Real-Time Web Audio Vocal Stripper Engine (Zero Volume Attenuation)
+- [x] Add `GET /api/youtube/audio` endpoint in `apps/api` using `@distube/ytdl-core` for raw audio streaming with CORS support.
+- [x] Implement `RealtimeVocalStripperEngine` in `packages/core/src/karaoke/RealtimeVocalStripperEngine.ts` (O.O.P.S. center channel phase cancellation with low-pass bass recovery).
+- [x] Create `useRealtimeVocalStripper.ts` composable and connect it in `KaraokeActiveArea.vue` so on Singer 2's turn, vocals are stripped in real time while instruments stay at 100% volume.
+- [x] Verify test suite (68 tests pass), Biome linting (0 errors across 137 files), strict file length ($\le 200$ lines), and Docker rebuild.
 
 ### Phase 20: Strict Artist Matching & Duet With Real Artist Engine
 - [x] Add strict artist relevance scoring (+60 / -60) in `InstrumentalFinderService` and prevent artist-less queries on short titles to eliminate false artist matches (e.g. Billie Eilish on yung kai's "blue").

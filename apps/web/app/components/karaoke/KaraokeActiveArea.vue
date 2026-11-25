@@ -10,6 +10,7 @@ import type { LyricLineData, SongDetailDto } from "@yourstruly/contracts";
 import { DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
 import { computed, ref, watch } from "vue";
 import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
+import { useRealtimeVocalStripper } from "../../composables/useRealtimeVocalStripper";
 import YouTubePlayer from "../player/YouTubePlayer.vue";
 import KaraokeTeleprompter from "./KaraokeTeleprompter.vue";
 import KaraokeTrackStatus from "./KaraokeTrackStatus.vue";
@@ -25,13 +26,12 @@ defineEmits<(e: "exit") => void>();
 const partitioner = new DuetLinePartitioner();
 const syncEngine = new SyncClockEngine();
 const currentTimeMs = ref(0);
+const isPaused = ref(false);
 const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
-
 const effectiveInstrumentalId = computed(
   () => instrumentalId.value || props.song.instrumentalYoutubeId || null,
 );
 const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
-const guideVocalVolume = ref(30);
 const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
 const duetDuckVolume = ref(30);
 
@@ -46,17 +46,22 @@ const isInstrumentalActive = computed(
   () => !isArtistDuet.value && useInstrumental.value && Boolean(effectiveInstrumentalId.value),
 );
 
-const activeVideoId = computed(() => {
-  if (isArtistDuet.value) return props.song.youtubeId;
-  if (isInstrumentalActive.value && effectiveInstrumentalId.value)
-    return effectiveInstrumentalId.value;
-  return props.song.youtubeId;
-});
+// Real-Time Vocal Stripper Engine
+const { audioRef, audioStreamUrl, isAttached, setVocalStripped, syncPlayback } =
+  useRealtimeVocalStripper(
+    () => props.song.youtubeId,
+    () => isArtistDuet.value,
+  );
+
+const activeVideoId = computed(() =>
+  isArtistDuet.value || !effectiveInstrumentalId.value
+    ? props.song.youtubeId
+    : effectiveInstrumentalId.value,
+);
 
 const partitionedLines = computed<LyricLineData[]>(() => {
   const lines = props.song.lyricsData?.lines ?? [];
-  if (props.gameMode !== "duet") return lines;
-  return partitioner.partition(lines);
+  return props.gameMode === "duet" ? partitioner.partition(lines) : lines;
 });
 
 const currentLine = computed<LyricLineData | null>(() => {
@@ -70,34 +75,32 @@ const currentLine = computed<LyricLineData | null>(() => {
 
 const activeDuetSinger = computed(() => {
   if (!isArtistDuet.value) return null;
-  if (!currentLine.value) return "interlude";
-  return currentLine.value.singer ?? 1;
+  return currentLine.value ? (currentLine.value.singer ?? 1) : "interlude";
+});
+
+watch(activeDuetSinger, (singer) => {
+  if (isArtistDuet.value) setVocalStripped(singer === 2);
 });
 
 const playerVolume = computed(() => {
   if (isArtistDuet.value) {
-    if (activeDuetSinger.value === 2) {
-      return duetDuckVolume.value;
-    }
-    return 100;
+    if (isAttached.value) return 0;
+    return activeDuetSinger.value === 2 ? duetDuckVolume.value : 100;
   }
-  if (props.gameMode === "duet") return 100;
-  return isInstrumentalActive.value ? 100 : guideVocalVolume.value;
+  return props.gameMode === "duet" || isInstrumentalActive.value ? 100 : 30;
 });
 
 const nextLine = computed(() => {
-  if (!currentLine.value) {
-    return partitionedLines.value.length > 0 ? partitionedLines.value[0] : null;
-  }
+  if (!currentLine.value) return partitionedLines.value[0] ?? null;
   const idx = partitionedLines.value.findIndex((l) => l.id === currentLine.value?.id);
-  if (idx !== -1 && idx + 1 < partitionedLines.value.length) {
-    return partitionedLines.value[idx + 1];
-  }
-  return null;
+  return idx !== -1 && idx + 1 < partitionedLines.value.length
+    ? partitionedLines.value[idx + 1]
+    : null;
 });
 
 function onTimeUpdate(time: number) {
   currentTimeMs.value = time;
+  syncPlayback(time, isPaused.value);
 }
 </script>
 
@@ -170,7 +173,16 @@ function onTimeUpdate(time: number) {
           autoplay
           show-controls
           @timeupdate="onTimeUpdate"
+          @play="isPaused = false"
+          @pause="isPaused = true"
           @ended="$emit('exit')"
+        />
+        <audio
+          v-if="audioStreamUrl"
+          ref="audioRef"
+          :src="audioStreamUrl"
+          crossorigin="anonymous"
+          class="hidden"
         />
       </div>
     </div>
@@ -179,12 +191,12 @@ function onTimeUpdate(time: number) {
     <KaraokeTrackStatus
       :is-instrumental-active="isInstrumentalActive"
       :is-searching="isSearching"
-      :guide-vocal-volume="guideVocalVolume"
+      :guide-vocal-volume="30"
       :game-mode="gameMode"
       :is-artist-duet="isArtistDuet"
       :active-duet-singer="activeDuetSinger"
       :duet-duck-volume="duetDuckVolume"
-      @update:guide-vocal-volume="guideVocalVolume = $event"
+      @update:guide-vocal-volume="duetDuckVolume = $event"
       @update:duet-duck-volume="duetDuckVolume = $event"
     />
 
