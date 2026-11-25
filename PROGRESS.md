@@ -1,8 +1,8 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 21: Real-Time Web Audio Vocal Stripper Engine (Zero Volume Attenuation)
-- **Active Task:** [x] Phase 21 complete — Implemented raw audio stream proxy (`GET /api/youtube/audio`) and client-side Web Audio DSP center-channel phase inversion (`RealtimeVocalStripperEngine`) to strip vocals in real-time while keeping instruments at 100% volume.
+- **Current Phase:** Phase 22: Dual-Player Vocal Stripper Sync Engine
+- **Active Task:** [x] Phase 22 complete — Dual-player crossfade sync delivers true client-side vocal stripping (DualPlayerSyncController with 350ms drift correction, useKaraokeSession composable, KaraokeActiveArea refactored to 153 lines).
 - **Last Updated:** 2026-11-25
 
 ---
@@ -393,11 +393,12 @@ Real-time vocal stripping via dual YouTube players:
 - Periodic sync correction to prevent drift between the two players
 
 ### Checklist
-- [ ] Extract `DualPlayerSyncController.ts` in `packages/core` to manage sync logic
-- [ ] Update `YouTubePlayer.vue` `defineExpose` to include `getTimeMs` and `syncTo`
-- [ ] Rewrite `KaraokeActiveArea.vue` to use template refs for both players + periodic sync
-- [ ] Verify no Mute/Soft/Full volume UI anywhere
-- [ ] Run tests, Biome lint, commit
+- [x] Extract `DualPlayerSyncController.ts` in `packages/core` to manage sync logic
+- [x] Update `YouTubePlayer.vue` `defineExpose` to include `getTimeMs` and `setVolume`
+- [x] Rewrite `KaraokeActiveArea.vue` to use template refs for both players + periodic sync
+- [x] Extract `useKaraokeSession.ts` composable (KaraokeActiveArea now 153 lines ≤ 200)
+- [x] Verify no Mute/Soft/Full volume UI anywhere
+- [x] Run tests (68 pass), Biome lint (0 errors, 139 files), commit
 
 ---
 
