@@ -1,13 +1,22 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 19: Instrumental Auto-Fetch for Existing Songs & Guide Vocal Fallback
-- **Active Task:** [x] Phase 19 complete — Automatic catalogue instrumental backfill, real-time auto-fetch on song load/creation, and Guide Vocal ducking fallback mode.
+- **Current Phase:** Phase 20: Strict Artist Matching & Duet With Real Artist Engine
+- **Active Task:** [x] Phase 20 complete — Implemented strict artist matching (+60/-60 scoring) resolving artist collisions (e.g. yung kai's "blue" vs Billie Eilish) and built "Duet With Real Artist" engine with dynamic line-by-line vocal takeover.
 - **Last Updated:** 2026-11-25
 
 ---
 
 ## Roadmap & Milestones Checklist
+
+### Phase 20: Strict Artist Matching & Duet With Real Artist Engine
+- [x] Add strict artist relevance scoring (+60 / -60) in `InstrumentalFinderService` and prevent artist-less queries on short titles to eliminate false artist matches (e.g. Billie Eilish on yung kai's "blue").
+- [x] In `KaraokeActiveArea.vue` and `KaraokeTrackStatus.vue`, implement the "Duet With Real Artist" mode:
+  - Singer 1 (Artist): Original vocal track plays at 100% volume with the real artist singing.
+  - Singer 2 (User): Artist vocal dynamically stripped/ducked (0% mute / 15% soft guide) so the user sings their part solo.
+  - Both (Harmony): Vocals restored to 100% for unison singing.
+  - Provide live mode toggle between "Duet with Artist" and "Full Instrumental (Two Live Humans)".
+- [x] Verify test suite (67 tests pass), Biome linting (0 errors across 134 files), strict file length ($\le 200$ lines), and Docker rebuild.
 
 ### Phase 19: Instrumental Auto-Fetch for Existing Songs & Guide Vocal Fallback
 - [x] Add `setInstrumental` to `ISongRepository` and `SqliteSongRepository` for atomic instrumental linking.

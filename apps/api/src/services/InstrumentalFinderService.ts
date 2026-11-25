@@ -27,14 +27,21 @@ export class InstrumentalFinderService {
     const cleanArtist = artist.trim();
     if (!cleanTitle) return { bestMatch: null, candidates: [] };
 
-    const queries = [
-      `${cleanArtist} ${cleanTitle} instrumental`,
-      `${cleanTitle} instrumental`,
-      `${cleanTitle} off vocal`,
-    ];
+    const isShortTitle = cleanTitle.length <= 10 || cleanTitle.split(/\s+/).length <= 2;
+    const queries = cleanArtist
+      ? [
+          `${cleanArtist} ${cleanTitle} instrumental`,
+          `${cleanArtist} ${cleanTitle} off vocal`,
+          `${cleanArtist} ${cleanTitle} karaoke`,
+        ]
+      : [];
+
+    if (!isShortTitle || !cleanArtist) {
+      queries.push(`${cleanTitle} instrumental`, `${cleanTitle} off vocal`);
+    }
 
     const allResults = await this.executeQueries(queries);
-    const scored = this.scoreAndDeduplicate(allResults, targetDurationSec);
+    const scored = this.scoreAndDeduplicate(allResults, cleanArtist, targetDurationSec);
 
     return {
       bestMatch: scored.length > 0 && scored[0].score >= 30 ? scored[0] : null,
@@ -56,6 +63,7 @@ export class InstrumentalFinderService {
 
   private scoreAndDeduplicate(
     items: YouTubeSearchResultDto[],
+    cleanArtist: string,
     targetDurationSec?: number,
   ): InstrumentalCandidateDto[] {
     const seen = new Set<string>();
@@ -65,7 +73,7 @@ export class InstrumentalFinderService {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
 
-      const score = this.calculateScore(item, targetDurationSec);
+      const score = this.calculateScore(item, cleanArtist, targetDurationSec);
       if (score > 0) {
         scored.push({ ...item, score });
       }
@@ -74,15 +82,44 @@ export class InstrumentalFinderService {
     return scored.sort((a, b) => b.score - a.score);
   }
 
-  private calculateScore(item: YouTubeSearchResultDto, targetSec?: number): number {
+  private calculateScore(
+    item: YouTubeSearchResultDto,
+    cleanArtist: string,
+    targetSec?: number,
+  ): number {
     const title = item.title.toLowerCase();
     const baseScore = this.getTitleRelevanceScore(title, item.channel.toLowerCase());
     if (baseScore <= 0) return 0;
 
     const penalty = this.getCoverPenalty(title);
     const durationScore = this.getDurationScore(item.duration, targetSec);
+    const artistScore = this.getArtistScore(item, cleanArtist);
 
-    return Math.max(0, baseScore - penalty + durationScore);
+    return Math.max(0, baseScore - penalty + durationScore + artistScore);
+  }
+
+  private getArtistScore(item: YouTubeSearchResultDto, cleanArtist: string): number {
+    if (!cleanArtist) return 0;
+    const lowerArtist = cleanArtist.toLowerCase();
+    const title = item.title.toLowerCase();
+    const channel = item.channel.toLowerCase();
+
+    if (title.includes(lowerArtist) || channel.includes(lowerArtist)) {
+      return 60;
+    }
+
+    const artistWords = lowerArtist.split(/\s+/).filter((w) => w.length > 2);
+    if (
+      artistWords.length > 0 &&
+      artistWords.every((w) => title.includes(w) || channel.includes(w))
+    ) {
+      return 60;
+    }
+    if (artistWords.some((w) => title.includes(w) || channel.includes(w))) {
+      return 30;
+    }
+
+    return -60;
   }
 
   private getTitleRelevanceScore(title: string, channel: string): number {

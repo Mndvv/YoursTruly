@@ -27,11 +27,34 @@ describe("InstrumentalFinderService", () => {
           },
         ];
       }
+      if (query.includes("blue")) {
+        return [
+          {
+            id: "billie_wrong",
+            title: "Billie Eilish - BLUE (Official Instrumental)",
+            channel: "MANNY",
+            duration: "3:30",
+            thumbnailUrl: "https://example.com/b.jpg",
+          },
+          {
+            id: "yungkai_correct",
+            title: "yung kai - blue (instrumental)",
+            channel: "yung kai",
+            duration: "3:36",
+            thumbnailUrl: "https://example.com/yk.jpg",
+          },
+        ];
+      }
       return [];
     },
   };
 
   const finder = new InstrumentalFinderService(mockGateway);
+
+  it("prioritizes correct artist for common titles (e.g. blue)", async () => {
+    const result = await finder.findInstrumental("blue", "yung kai");
+    expect(result.bestMatch?.id).toBe("yungkai_correct");
+  });
 
   it("finds best matching instrumental and filters out vocal covers", async () => {
     // 4:49 is 289 seconds

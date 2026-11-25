@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { PhArrowLeft, PhMicrophoneStage, PhMusicNotes, PhUsers } from "@phosphor-icons/vue";
+import {
+  PhArrowLeft,
+  PhMicrophoneStage,
+  PhMusicNotes,
+  PhUserSwitch,
+  PhUsers,
+} from "@phosphor-icons/vue";
 import type { LyricLineData, SongDetailDto } from "@yourstruly/contracts";
 import { DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
 import { computed, ref, watch } from "vue";
@@ -26,23 +32,26 @@ const effectiveInstrumentalId = computed(
 );
 const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
 const guideVocalVolume = ref(30);
+const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
+const duetDuckVolume = ref(0);
 
 watch(effectiveInstrumentalId, (id) => {
   if (id) useInstrumental.value = true;
 });
 
+const isArtistDuet = computed(
+  () => props.gameMode === "duet" && duetModeType.value === "artist_duet",
+);
 const isInstrumentalActive = computed(
-  () => useInstrumental.value && Boolean(effectiveInstrumentalId.value),
+  () => !isArtistDuet.value && useInstrumental.value && Boolean(effectiveInstrumentalId.value),
 );
 
 const activeVideoId = computed(() => {
-  if (isInstrumentalActive.value && effectiveInstrumentalId.value) {
+  if (isArtistDuet.value) return props.song.youtubeId;
+  if (isInstrumentalActive.value && effectiveInstrumentalId.value)
     return effectiveInstrumentalId.value;
-  }
   return props.song.youtubeId;
 });
-
-const playerVolume = computed(() => (isInstrumentalActive.value ? 100 : guideVocalVolume.value));
 
 const partitionedLines = computed<LyricLineData[]>(() => {
   const lines = props.song.lyricsData?.lines ?? [];
@@ -57,6 +66,22 @@ const currentLine = computed<LyricLineData | null>(() => {
     props.song.globalOffsetMs,
   );
   return (state.activeLine as LyricLineData) ?? null;
+});
+
+const activeDuetSinger = computed(() => {
+  if (!isArtistDuet.value) return null;
+  if (!currentLine.value) return "interlude";
+  return currentLine.value.singer ?? 1;
+});
+
+const playerVolume = computed(() => {
+  if (isArtistDuet.value) {
+    if (activeDuetSinger.value === 2) {
+      return duetDuckVolume.value;
+    }
+    return 100;
+  }
+  return isInstrumentalActive.value ? 100 : guideVocalVolume.value;
 });
 
 const nextLine = computed(() => {
@@ -96,9 +121,23 @@ function onTimeUpdate(time: number) {
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <!-- Track switch toggle (if instrumental available) -->
         <button
-          v-if="effectiveInstrumentalId"
+          v-if="gameMode === 'duet'"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition"
+          :class="[
+            isArtistDuet
+              ? 'bg-violet-950/90 border-violet-500/60 text-violet-200'
+              : 'bg-emerald-950/80 border-emerald-600/50 text-emerald-300',
+          ]"
+          @click="duetModeType = isArtistDuet ? 'full_instrumental' : 'artist_duet'"
+        >
+          <PhUserSwitch :size="13" weight="bold" />
+          <span>{{ isArtistDuet ? "Duet with Artist" : "2 Live Humans" }}</span>
+        </button>
+
+        <button
+          v-else-if="effectiveInstrumentalId"
           type="button"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition"
           :class="[
@@ -109,13 +148,12 @@ function onTimeUpdate(time: number) {
           @click="useInstrumental = !useInstrumental"
         >
           <PhMusicNotes :size="13" weight="bold" />
-          <span>{{ useInstrumental ? "Instrumental Track" : "Original Track" }}</span>
+          <span>{{ useInstrumental ? "Instrumental" : "Original" }}</span>
         </button>
 
-        <!-- Mode badge -->
         <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-950/80 border border-violet-700/50 text-violet-300 text-xs font-semibold">
           <component :is="gameMode === 'duet' ? PhUsers : PhMicrophoneStage" :size="14" weight="bold" />
-          <span>{{ gameMode === 'duet' ? 'Duet Mode' : 'Solo Karaoke' }}</span>
+          <span>{{ gameMode === 'duet' ? 'Duet' : 'Solo' }}</span>
         </div>
       </div>
     </div>
@@ -141,7 +179,12 @@ function onTimeUpdate(time: number) {
       :is-instrumental-active="isInstrumentalActive"
       :is-searching="isSearching"
       :guide-vocal-volume="guideVocalVolume"
+      :game-mode="gameMode"
+      :is-artist-duet="isArtistDuet"
+      :active-duet-singer="activeDuetSinger"
+      :duet-duck-volume="duetDuckVolume"
       @update:guide-vocal-volume="guideVocalVolume = $event"
+      @update:duet-duck-volume="duetDuckVolume = $event"
     />
 
     <!-- Teleprompter Area -->
