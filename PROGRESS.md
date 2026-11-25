@@ -378,7 +378,30 @@
 
 ---
 
+## Current State
+- **Current Phase:** Phase 22: Dual-Player Vocal Stripper Sync Engine
+- **Active Task:** [IN PROGRESS] Phase 22 — Implement robust dual-player crossfade sync to deliver true vocal-stripped "Duet with Artist" mode (instruments at 100%, vocals stripped client-side via YouTube player switching).
+
+---
+
+## Phase 22: Dual-Player Vocal Stripper Sync Engine [IN PROGRESS]
+
+### Goal
+Real-time vocal stripping via dual YouTube players:
+- Primary player: original artist video (muted when it's user's turn)
+- Secondary player: clean instrumental (un-muted when it's user's turn)
+- Periodic sync correction to prevent drift between the two players
+
+### Checklist
+- [ ] Extract `DualPlayerSyncController.ts` in `packages/core` to manage sync logic
+- [ ] Update `YouTubePlayer.vue` `defineExpose` to include `getTimeMs` and `syncTo`
+- [ ] Rewrite `KaraokeActiveArea.vue` to use template refs for both players + periodic sync
+- [ ] Verify no Mute/Soft/Full volume UI anywhere
+- [ ] Run tests, Biome lint, commit
+
+---
+
 ## Exact Next Step
 
-1. Await next user instruction or feature request.
+Building Phase 22 dual-player sync engine now.
 

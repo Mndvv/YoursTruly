@@ -36,3 +36,4 @@ export * from "./transliteration/TransliterationResolver";
 // Karaoke
 export * from "./karaoke/DuetLinePartitioner";
 export * from "./karaoke/RealtimeVocalStripperEngine";
+export * from "./karaoke/DualPlayerSyncController";

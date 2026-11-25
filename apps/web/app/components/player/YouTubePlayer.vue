@@ -122,6 +122,8 @@ defineExpose({
   pause: () => player?.pauseVideo?.(),
   play: () => player?.playVideo?.(),
   seekTo: (s: number) => player?.seekTo?.(s, true),
+  getTimeMs: () => Math.round((player?.getCurrentTime?.() ?? 0) * 1000),
+  setVolume: (v: number) => player?.setVolume?.(v),
 });
 
 watch(

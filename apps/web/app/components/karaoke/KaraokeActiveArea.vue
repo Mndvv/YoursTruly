@@ -7,11 +7,10 @@ import {
   PhUsers,
 } from "@phosphor-icons/vue";
 import type { LyricLineData, SongDetailDto } from "@yourstruly/contracts";
-import { DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
-import { computed, ref, watch } from "vue";
+import { DualPlayerSyncController, DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
-import { useRealtimeVocalStripper } from "../../composables/useRealtimeVocalStripper";
-import YouTubePlayer from "../player/YouTubePlayer.vue";
+import type YouTubePlayer from "../player/YouTubePlayer.vue";
 import KaraokeTeleprompter from "./KaraokeTeleprompter.vue";
 import KaraokeTrackStatus from "./KaraokeTrackStatus.vue";
 
@@ -25,15 +24,20 @@ defineEmits<(e: "exit") => void>();
 
 const partitioner = new DuetLinePartitioner();
 const syncEngine = new SyncClockEngine();
+const syncController = new DualPlayerSyncController();
 const currentTimeMs = ref(0);
 const isPaused = ref(false);
+
+const primaryRef = ref<InstanceType<typeof YouTubePlayer> | null>(null);
+const instrumentalRef = ref<InstanceType<typeof YouTubePlayer> | null>(null);
+
 const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
 const effectiveInstrumentalId = computed(
   () => instrumentalId.value || props.song.instrumentalYoutubeId || null,
 );
+
 const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
 const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
-const duetDuckVolume = ref(30);
 
 watch(effectiveInstrumentalId, (id) => {
   if (id) useInstrumental.value = true;
@@ -44,19 +48,6 @@ const isArtistDuet = computed(
 );
 const isInstrumentalActive = computed(
   () => !isArtistDuet.value && useInstrumental.value && Boolean(effectiveInstrumentalId.value),
-);
-
-// Real-Time Vocal Stripper Engine
-const { audioRef, audioStreamUrl, isAttached, setVocalStripped, syncPlayback } =
-  useRealtimeVocalStripper(
-    () => props.song.youtubeId,
-    () => isArtistDuet.value,
-  );
-
-const activeVideoId = computed(() =>
-  isArtistDuet.value || !effectiveInstrumentalId.value
-    ? props.song.youtubeId
-    : effectiveInstrumentalId.value,
 );
 
 const partitionedLines = computed<LyricLineData[]>(() => {
@@ -78,16 +69,31 @@ const activeDuetSinger = computed(() => {
   return currentLine.value ? (currentLine.value.singer ?? 1) : "interlude";
 });
 
-watch(activeDuetSinger, (singer) => {
-  if (isArtistDuet.value) setVocalStripped(singer === 2);
+// Volume logic: primary = original artist, secondary = clean instrumental
+// During user's turn (singer 2): primary silent, secondary at 100% (vocal-stripped!)
+// During artist's turn (singer 1 / both / interlude): primary at 100%, secondary silent
+const primaryVol = computed(() => {
+  if (isArtistDuet.value && effectiveInstrumentalId.value) {
+    return activeDuetSinger.value === 2 ? 0 : 100;
+  }
+  return 100;
 });
 
-const playerVolume = computed(() => {
-  if (isArtistDuet.value) {
-    if (isAttached.value) return 0;
-    return activeDuetSinger.value === 2 ? duetDuckVolume.value : 100;
+const instrumentalVol = computed(() => {
+  if (isArtistDuet.value && effectiveInstrumentalId.value) {
+    return activeDuetSinger.value === 2 ? 100 : 0;
   }
-  return props.gameMode === "duet" || isInstrumentalActive.value ? 100 : 30;
+  return 100;
+});
+
+// Apply volumes to players directly via sync controller (no re-render flicker)
+watch([primaryVol, instrumentalVol], ([pv, iv]) => {
+  syncController.applyVolumes(pv, iv);
+});
+
+const activeVideoId = computed(() => {
+  if (isArtistDuet.value) return props.song.youtubeId;
+  return effectiveInstrumentalId.value || props.song.youtubeId;
 });
 
 const nextLine = computed(() => {
@@ -100,8 +106,25 @@ const nextLine = computed(() => {
 
 function onTimeUpdate(time: number) {
   currentTimeMs.value = time;
-  syncPlayback(time, isPaused.value);
 }
+
+function onPlayerReady() {
+  if (!primaryRef.value || !instrumentalRef.value) return;
+  syncController.attach(
+    {
+      getTimeMs: () => primaryRef.value?.getTimeMs() ?? 0,
+      seekTo: (s) => primaryRef.value?.seekTo(s),
+      setVolume: (v) => primaryRef.value?.setVolume(v),
+    },
+    {
+      getTimeMs: () => instrumentalRef.value?.getTimeMs() ?? 0,
+      seekTo: (s) => instrumentalRef.value?.seekTo(s),
+      setVolume: (v) => instrumentalRef.value?.setVolume(v),
+    },
+  );
+}
+
+onBeforeUnmount(() => syncController.detach());
 </script>
 
 <template>
@@ -164,43 +187,51 @@ function onTimeUpdate(time: number) {
 
     <!-- Video Player Area -->
     <div class="w-full flex justify-center">
-      <div class="w-full max-w-[480px]">
+      <div class="w-full max-w-[480px] relative">
+        <!-- Primary: original artist video -->
         <YouTubePlayer
+          ref="primaryRef"
           :video-id="activeVideoId"
           :start-ms="song.videoStartMs"
           :end-ms="song.videoEndMs"
-          :volume="playerVolume"
+          :volume="primaryVol"
+          :is-paused="isPaused"
           autoplay
           show-controls
           @timeupdate="onTimeUpdate"
-          @play="isPaused = false"
+          @play="isPaused = false; onPlayerReady()"
           @pause="isPaused = true"
           @ended="$emit('exit')"
         />
-        <audio
-          v-if="audioStreamUrl"
-          ref="audioRef"
-          :src="audioStreamUrl"
-          crossorigin="anonymous"
-          class="hidden"
-        />
+
+        <!-- Secondary: hidden clean instrumental player (for Duet with Artist) -->
+        <div
+          v-if="isArtistDuet && effectiveInstrumentalId"
+          class="w-0 h-0 overflow-hidden absolute opacity-0 pointer-events-none"
+        >
+          <YouTubePlayer
+            ref="instrumentalRef"
+            :video-id="effectiveInstrumentalId"
+            :start-ms="song.videoStartMs"
+            :end-ms="song.videoEndMs"
+            :volume="instrumentalVol"
+            :is-paused="isPaused"
+            autoplay
+          />
+        </div>
       </div>
     </div>
 
-    <!-- Instrumental active or Guide Vocal fallback status banner -->
+    <!-- Track status banner -->
     <KaraokeTrackStatus
       :is-instrumental-active="isInstrumentalActive"
       :is-searching="isSearching"
-      :guide-vocal-volume="30"
       :game-mode="gameMode"
       :is-artist-duet="isArtistDuet"
       :active-duet-singer="activeDuetSinger"
-      :duet-duck-volume="duetDuckVolume"
-      @update:guide-vocal-volume="duetDuckVolume = $event"
-      @update:duet-duck-volume="duetDuckVolume = $event"
     />
 
-    <!-- Teleprompter Area -->
+    <!-- Teleprompter -->
     <KaraokeTeleprompter
       :current-line="currentLine"
       :next-line="nextLine"
