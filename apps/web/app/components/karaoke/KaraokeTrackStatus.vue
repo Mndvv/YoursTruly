@@ -5,17 +5,20 @@ import {
   PhSparkle,
   PhSpinner,
   PhUsers,
+  PhWarningCircle,
 } from "@phosphor-icons/vue";
 
 interface Props {
   isInstrumentalActive: boolean;
   isSearching: boolean;
+  instrumentalFailed?: boolean;
   gameMode?: "karaoke" | "duet";
   isArtistDuet?: boolean;
   activeDuetSinger?: 1 | 2 | "both" | "interlude" | null;
 }
 
 withDefaults(defineProps<Props>(), {
+  instrumentalFailed: false,
   gameMode: "karaoke",
   isArtistDuet: false,
   activeDuetSinger: null,
@@ -74,6 +77,14 @@ withDefaults(defineProps<Props>(), {
       >
         <PhSpinner :size="15" class="animate-spin" />
         <span>Searching YouTube for clean instrumental...</span>
+      </div>
+
+      <div
+        v-else-if="instrumentalFailed"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-950/70 border border-amber-600/50 text-amber-300 font-medium"
+      >
+        <PhWarningCircle :size="15" weight="bold" />
+        <span>Instrumental unavailable — playing original track</span>
       </div>
 
       <div

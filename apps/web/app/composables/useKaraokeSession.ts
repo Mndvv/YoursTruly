@@ -14,6 +14,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
 
   const currentTimeMs = ref(0);
   const isPaused = ref(false);
+  const instrumentalFailed = ref(false);
   const primaryRef = ref<PlayerRef>(null);
   const instrumentalRef = ref<PlayerRef>(null);
 
@@ -26,13 +27,23 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
   const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
 
   watch(effectiveInstrumentalId, (id) => {
-    if (id) useInstrumental.value = true;
+    if (id) {
+      useInstrumental.value = true;
+      instrumentalFailed.value = false;
+    }
   });
 
-  const isArtistDuet = computed(() => gameMode === "duet" && duetModeType.value === "artist_duet");
+  // isArtistDuet also requires instrumental NOT to have failed
+  const isArtistDuet = computed(
+    () => gameMode === "duet" && duetModeType.value === "artist_duet" && !instrumentalFailed.value,
+  );
 
   const isInstrumentalActive = computed(
-    () => !isArtistDuet.value && useInstrumental.value && Boolean(effectiveInstrumentalId.value),
+    () =>
+      !isArtistDuet.value &&
+      !instrumentalFailed.value &&
+      useInstrumental.value &&
+      Boolean(effectiveInstrumentalId.value),
   );
 
   const partitionedLines = computed<LyricLineData[]>(() => {
@@ -71,8 +82,10 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
   watch([primaryVol, instrumentalVol], ([pv, iv]) => syncController.applyVolumes(pv, iv));
 
   const activeVideoId = computed(() => {
-    if (isArtistDuet.value) return song.youtubeId;
-    return effectiveInstrumentalId.value || song.youtubeId;
+    if (isArtistDuet.value || instrumentalFailed.value) return song.youtubeId;
+    return useInstrumental.value && effectiveInstrumentalId.value
+      ? effectiveInstrumentalId.value
+      : song.youtubeId;
   });
 
   const nextLine = computed(() => {
@@ -87,8 +100,19 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     currentTimeMs.value = time;
   }
 
+  function onInstrumentalError() {
+    instrumentalFailed.value = true;
+    syncController.notifySecondaryFailed();
+  }
+
+  function onPrimaryError() {
+    if (activeVideoId.value && activeVideoId.value === effectiveInstrumentalId.value) {
+      instrumentalFailed.value = true;
+    }
+  }
+
   function onPlayerReady() {
-    if (!primaryRef.value || !instrumentalRef.value) return;
+    if (!primaryRef.value || !instrumentalRef.value || instrumentalFailed.value) return;
     syncController.attach(
       {
         getTimeMs: () => primaryRef.value?.getTimeMs() ?? 0,
@@ -100,6 +124,8 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
         seekTo: (s) => instrumentalRef.value?.seekTo(s),
         setVolume: (v) => instrumentalRef.value?.setVolume(v),
       },
+      song.videoStartMs ?? 0,
+      onInstrumentalError,
     );
   }
 
@@ -116,6 +142,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     isArtistDuet,
     isInstrumentalActive,
     isSearching,
+    instrumentalFailed,
     primaryVol,
     instrumentalVol,
     activeVideoId,
@@ -124,5 +151,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     activeDuetSinger,
     onTimeUpdate,
     onPlayerReady,
+    onInstrumentalError,
+    onPrimaryError,
   };
 }

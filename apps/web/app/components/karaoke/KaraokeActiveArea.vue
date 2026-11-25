@@ -30,6 +30,7 @@ const {
   isArtistDuet,
   isInstrumentalActive,
   isSearching,
+  instrumentalFailed,
   primaryVol,
   instrumentalVol,
   activeVideoId,
@@ -39,6 +40,8 @@ const {
   currentTimeMs,
   onTimeUpdate,
   onPlayerReady,
+  onInstrumentalError,
+  onPrimaryError,
 } = useKaraokeSession(props.song, props.gameMode);
 </script>
 
@@ -116,6 +119,7 @@ const {
           @play="isPaused = false; onPlayerReady()"
           @pause="isPaused = true"
           @ended="$emit('exit')"
+          @error="onPrimaryError"
         />
         <!-- Secondary: hidden instrumental player (Duet with Artist only) -->
         <div
@@ -130,6 +134,7 @@ const {
             :volume="instrumentalVol"
             :is-paused="isPaused"
             autoplay
+            @error="onInstrumentalError"
           />
         </div>
       </div>
@@ -138,6 +143,7 @@ const {
     <KaraokeTrackStatus
       :is-instrumental-active="isInstrumentalActive"
       :is-searching="isSearching"
+      :instrumental-failed="instrumentalFailed"
       :game-mode="gameMode"
       :is-artist-duet="isArtistDuet"
       :active-duet-singer="activeDuetSinger"
