@@ -1,13 +1,21 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 18: Karaoke Runtime Hotfix & Tailscale CGNAT Domain Redirection
-- **Active Task:** [x] Phase 18 complete — Resolved Karaoke active line resolution error and added numerical IPv4 (Tailscale CGNAT + private LAN) redirect to `.sslip.io`.
+- **Current Phase:** Phase 19: Instrumental Auto-Fetch for Existing Songs & Guide Vocal Fallback
+- **Active Task:** [x] Phase 19 complete — Automatic catalogue instrumental backfill, real-time auto-fetch on song load/creation, and Guide Vocal ducking fallback mode.
 - **Last Updated:** 2026-11-25
 
 ---
 
 ## Roadmap & Milestones Checklist
+
+### Phase 19: Instrumental Auto-Fetch for Existing Songs & Guide Vocal Fallback
+- [x] Add `setInstrumental` to `ISongRepository` and `SqliteSongRepository` for atomic instrumental linking.
+- [x] Wire `InstrumentalFinderService` into `SongService` for automated discovery during `getSong` and `createSong`, plus `backfillInstrumentals` for existing songs.
+- [x] Add volume control support (`volume` prop 0..100) to `YouTubePlayer.vue`.
+- [x] Implement Guide Vocal Fallback mode in `KaraokeActiveArea.vue` (soft 30% volume ducking, mute, and live instrumental auto-resolution) and extracted `KaraokeTrackStatus.vue`.
+- [x] Update `PreGameLobby.vue` and created `useInstrumentalAutoFetch` to show real-time instrumental detection and fallback status.
+- [x] Verify test suite (66 tests pass), Biome linting (0 errors across 134 files), strict file length ($\le 200$ lines), and Docker rebuild.
 
 ### Phase 18: Karaoke Runtime Hotfix & Tailscale CGNAT Domain Redirection
 - [x] Fix `TypeError: l.value.resolveActiveLine is not a function` in `KaraokeActiveArea.vue` by utilizing `SyncClockEngine.resolveState(...)`.

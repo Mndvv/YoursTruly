@@ -150,6 +150,15 @@ export class SqliteSongRepository implements ISongRepository {
       .run();
   }
 
+  public async setInstrumental(id: string, instrumentalYoutubeId: string | null): Promise<void> {
+    const now = new Date().toISOString();
+    this.db
+      .update(songsTable)
+      .set({ instrumentalYoutubeId, updatedAt: now })
+      .where(eq(songsTable.id, id))
+      .run();
+  }
+
   public async getEditTokenHash(id: string): Promise<string | null> {
     const rows = this.db
       .select({ hash: songsTable.editTokenHash })

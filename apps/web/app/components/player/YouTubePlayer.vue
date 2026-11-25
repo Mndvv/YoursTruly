@@ -74,7 +74,10 @@ function createPlayerInstance() {
     videoId: props.videoId,
     playerVars: buildPlayerVars(props),
     events: {
-      onReady: () => disableCaptions(),
+      onReady: () => {
+        disableCaptions();
+        if (props.volume !== undefined) player?.setVolume?.(props.volume);
+      },
       onAutoplayBlocked: () => {
         isAutoplayBlocked.value = true;
       },
@@ -132,6 +135,12 @@ watch(
 watch(
   () => props.videoId,
   () => createPlayerInstance(),
+);
+watch(
+  () => props.volume,
+  (v) => {
+    if (v !== undefined) player?.setVolume?.(v);
+  },
 );
 
 onMounted(() => initPlayer());

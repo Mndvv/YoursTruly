@@ -9,17 +9,19 @@ import { LyricaGateway } from "./gateways/LyricaGateway";
 import { YouTubeGateway } from "./gateways/YouTubeGateway";
 import { RateLimitGuard } from "./middlewares/RateLimitGuard";
 import { TurnstileGuard } from "./middlewares/TurnstileGuard";
+import { InstrumentalFinderService } from "./services/InstrumentalFinderService";
 import { SongService } from "./services/SongService";
 
 export function createApp(
   dbPath = process.env.DATABASE_URL?.replace("file:", "") ?? "./data/yourstruly.db",
 ) {
   const db = createSqliteDb(dbPath);
-  const songRepo = new SqliteSongRepository(db);
-  const songService = new SongService(songRepo);
-
   const lyricaGateway = new LyricaGateway(process.env.LYRICA_BASE_URL);
   const youtubeGateway = new YouTubeGateway();
+  const instrumentalFinder = new InstrumentalFinderService(youtubeGateway);
+
+  const songRepo = new SqliteSongRepository(db);
+  const songService = new SongService(songRepo, undefined, instrumentalFinder);
 
   const lyricaRateLimiter = new RateLimitGuard({ maxRequests: 15, windowMs: 60000 });
   const songRateLimiter = new RateLimitGuard({ maxRequests: 10, windowMs: 60000 });
@@ -28,6 +30,9 @@ export function createApp(
     enabled: process.env.TURNSTILE_ENABLED === "true",
     secretKey: process.env.TURNSTILE_SECRET_KEY,
   });
+
+  // Background backfill of instrumentals for existing catalog items
+  songService.backfillInstrumentals().catch(() => {});
 
   return new Elysia()
     .use(cors())
@@ -43,7 +48,7 @@ export function createApp(
     )
     .get("/health", () => ({ status: "ok", timestamp: new Date().toISOString() }))
     .use(createLyricsController(lyricaGateway, lyricaRateLimiter))
-    .use(createYouTubeController(youtubeGateway))
+    .use(createYouTubeController(youtubeGateway, instrumentalFinder))
     .use(createSongsController(songService, turnstileGuard, songRateLimiter));
 }
 

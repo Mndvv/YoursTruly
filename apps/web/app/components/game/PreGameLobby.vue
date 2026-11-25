@@ -11,6 +11,7 @@ import {
 import type { SongDetailDto } from "@yourstruly/contracts";
 import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
 import { computed, ref } from "vue";
+import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
 import AppButton from "../ui/AppButton.vue";
 import GameModeSelector, { type PlayMode } from "./GameModeSelector.vue";
 import PauseModeSelector from "./PauseModeSelector.vue";
@@ -46,6 +47,7 @@ const selectedDifficulty = ref<DifficultyLevel>(props.initialDifficulty);
 const selectedPauseMode = ref<PauseMode>(props.initialPauseMode);
 const selectedIgnoreSymbols = ref(props.initialIgnoreSymbols);
 const selectedDebounce = ref(props.initialDebounceDoubleLetters);
+const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
 
 const isKaraokeMode = computed(
   () => selectedMode.value === "karaoke" || selectedMode.value === "duet",
@@ -92,7 +94,7 @@ function handleStart() {
     <!-- 1. Game & Karaoke Mode -->
     <GameModeSelector
       v-model="selectedMode"
-      :has-instrumental="Boolean(song.instrumentalYoutubeId)"
+      :has-instrumental="Boolean(instrumentalId || song.instrumentalYoutubeId)"
     />
 
     <!-- Karaoke Mode info banner -->
@@ -107,8 +109,16 @@ function handleStart() {
         <p class="font-semibold text-white">
           {{ selectedMode === 'duet' ? 'Duet Mode Active' : 'Full Karaoke Active' }}
         </p>
-        <p class="text-[11px] text-gray-400">
-          {{ song.instrumentalYoutubeId ? 'Using auto-linked instrumental video.' : 'Playing official track with sing-along teleprompter.' }}
+        <p class="text-[11px]">
+          <span v-if="instrumentalId || song.instrumentalYoutubeId" class="text-emerald-400 font-medium">
+            Clean instrumental track linked (no vocals).
+          </span>
+          <span v-else-if="isSearching" class="text-amber-400 animate-pulse">
+            Searching YouTube for instrumental backing track...
+          </span>
+          <span v-else class="text-indigo-300">
+            Guide Vocal Fallback Mode (soft vocal volume).
+          </span>
         </p>
       </div>
     </div>

@@ -13,6 +13,7 @@ export interface ISongRepository {
   update(id: string, data: UpdateSongDto): Promise<SongDetailDto>;
   upsert(song: SongDetailDto, editTokenHash: string): Promise<void>;
   incrementPlayCount(id: string): Promise<void>;
+  setInstrumental(id: string, instrumentalYoutubeId: string | null): Promise<void>;
   getEditTokenHash(id: string): Promise<string | null>;
   delete(id: string): Promise<boolean>;
 }

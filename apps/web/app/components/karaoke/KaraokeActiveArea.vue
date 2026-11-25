@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import {
-  PhArrowLeft,
-  PhCheckCircle,
-  PhMicrophoneStage,
-  PhMusicNotes,
-  PhUsers,
-} from "@phosphor-icons/vue";
+import { PhArrowLeft, PhMicrophoneStage, PhMusicNotes, PhUsers } from "@phosphor-icons/vue";
 import type { LyricLineData, SongDetailDto } from "@yourstruly/contracts";
 import { DuetLinePartitioner, SyncClockEngine } from "@yourstruly/core";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
 import YouTubePlayer from "../player/YouTubePlayer.vue";
 import KaraokeTeleprompter from "./KaraokeTeleprompter.vue";
+import KaraokeTrackStatus from "./KaraokeTrackStatus.vue";
 
 interface Props {
   song: SongDetailDto;
@@ -23,14 +19,30 @@ defineEmits<(e: "exit") => void>();
 const partitioner = new DuetLinePartitioner();
 const syncEngine = new SyncClockEngine();
 const currentTimeMs = ref(0);
-const useInstrumental = ref(Boolean(props.song.instrumentalYoutubeId));
+const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
+
+const effectiveInstrumentalId = computed(
+  () => instrumentalId.value || props.song.instrumentalYoutubeId || null,
+);
+const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
+const guideVocalVolume = ref(30);
+
+watch(effectiveInstrumentalId, (id) => {
+  if (id) useInstrumental.value = true;
+});
+
+const isInstrumentalActive = computed(
+  () => useInstrumental.value && Boolean(effectiveInstrumentalId.value),
+);
 
 const activeVideoId = computed(() => {
-  if (useInstrumental.value && props.song.instrumentalYoutubeId) {
-    return props.song.instrumentalYoutubeId;
+  if (isInstrumentalActive.value && effectiveInstrumentalId.value) {
+    return effectiveInstrumentalId.value;
   }
   return props.song.youtubeId;
 });
+
+const playerVolume = computed(() => (isInstrumentalActive.value ? 100 : guideVocalVolume.value));
 
 const partitionedLines = computed<LyricLineData[]>(() => {
   const lines = props.song.lyricsData?.lines ?? [];
@@ -86,7 +98,7 @@ function onTimeUpdate(time: number) {
       <div class="flex items-center gap-2 shrink-0">
         <!-- Track switch toggle (if instrumental available) -->
         <button
-          v-if="song.instrumentalYoutubeId"
+          v-if="effectiveInstrumentalId"
           type="button"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition"
           :class="[
@@ -115,6 +127,7 @@ function onTimeUpdate(time: number) {
           :video-id="activeVideoId"
           :start-ms="song.videoStartMs"
           :end-ms="song.videoEndMs"
+          :volume="playerVolume"
           autoplay
           show-controls
           @timeupdate="onTimeUpdate"
@@ -123,11 +136,13 @@ function onTimeUpdate(time: number) {
       </div>
     </div>
 
-    <!-- Instrumental active notification badge -->
-    <div v-if="useInstrumental && song.instrumentalYoutubeId" class="flex items-center justify-center gap-1.5 text-xs text-emerald-400/90 font-medium">
-      <PhCheckCircle :size="14" weight="fill" />
-      <span>Clean Instrumental Video Active (No vocals)</span>
-    </div>
+    <!-- Instrumental active or Guide Vocal fallback status banner -->
+    <KaraokeTrackStatus
+      :is-instrumental-active="isInstrumentalActive"
+      :is-searching="isSearching"
+      :guide-vocal-volume="guideVocalVolume"
+      @update:guide-vocal-volume="guideVocalVolume = $event"
+    />
 
     <!-- Teleprompter Area -->
     <KaraokeTeleprompter
