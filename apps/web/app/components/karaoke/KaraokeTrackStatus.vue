@@ -44,10 +44,10 @@ defineEmits<{
 
       <div
         v-else-if="activeDuetSinger === 2"
-        class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-950/80 border border-violet-500/50 text-violet-300 font-semibold shadow-lg shadow-violet-900/30 animate-pulse"
+        class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-950/80 border border-violet-500/50 text-violet-300 font-semibold shadow-lg shadow-violet-900/30"
       >
         <PhSparkle :size="14" weight="fill" class="text-amber-300" />
-        <span>Your Turn! — Artist Vocals Stripped</span>
+        <span>Your Turn!</span>
         <div class="inline-flex items-center gap-1 bg-black/50 rounded p-0.5 border border-violet-800/40">
           <button
             type="button"
@@ -55,15 +55,23 @@ defineEmits<{
             :class="duetDuckVolume === 0 ? 'bg-violet-600 text-white' : 'text-gray-400 hover:text-white'"
             @click="$emit('update:duetDuckVolume', 0)"
           >
-            Mute
+            Mute 0%
           </button>
           <button
             type="button"
             class="px-1.5 py-0.5 rounded text-[10px] font-semibold transition"
-            :class="duetDuckVolume === 15 ? 'bg-violet-600 text-white' : 'text-gray-400 hover:text-white'"
-            @click="$emit('update:duetDuckVolume', 15)"
+            :class="duetDuckVolume === 30 ? 'bg-violet-600 text-white' : 'text-gray-400 hover:text-white'"
+            @click="$emit('update:duetDuckVolume', 30)"
           >
-            Soft
+            Soft 30%
+          </button>
+          <button
+            type="button"
+            class="px-1.5 py-0.5 rounded text-[10px] font-semibold transition"
+            :class="duetDuckVolume === 100 ? 'bg-violet-600 text-white' : 'text-gray-400 hover:text-white'"
+            @click="$emit('update:duetDuckVolume', 100)"
+          >
+            Full 100%
           </button>
         </div>
       </div>

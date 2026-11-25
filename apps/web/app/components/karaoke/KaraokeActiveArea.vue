@@ -33,7 +33,7 @@ const effectiveInstrumentalId = computed(
 const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
 const guideVocalVolume = ref(30);
 const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
-const duetDuckVolume = ref(0);
+const duetDuckVolume = ref(30);
 
 watch(effectiveInstrumentalId, (id) => {
   if (id) useInstrumental.value = true;
@@ -81,6 +81,7 @@ const playerVolume = computed(() => {
     }
     return 100;
   }
+  if (props.gameMode === "duet") return 100;
   return isInstrumentalActive.value ? 100 : guideVocalVolume.value;
 });
 
