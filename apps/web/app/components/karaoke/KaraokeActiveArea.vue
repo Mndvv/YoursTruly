@@ -21,6 +21,7 @@ const props = defineProps<Props>();
 defineEmits<(e: "exit") => void>();
 
 const partitioner = new DuetLinePartitioner();
+const syncEngine = new SyncClockEngine();
 const currentTimeMs = ref(0);
 const useInstrumental = ref(Boolean(props.song.instrumentalYoutubeId));
 
@@ -37,11 +38,14 @@ const partitionedLines = computed<LyricLineData[]>(() => {
   return partitioner.partition(lines);
 });
 
-const syncEngine = computed(() => {
-  return new SyncClockEngine(partitionedLines.value, props.song.globalOffsetMs);
+const currentLine = computed<LyricLineData | null>(() => {
+  const state = syncEngine.resolveState(
+    partitionedLines.value,
+    currentTimeMs.value,
+    props.song.globalOffsetMs,
+  );
+  return (state.activeLine as LyricLineData) ?? null;
 });
-
-const currentLine = computed(() => syncEngine.value.resolveActiveLine(currentTimeMs.value));
 
 const nextLine = computed(() => {
   if (!currentLine.value) {

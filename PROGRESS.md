@@ -1,13 +1,19 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 17: Karaoke & Duet Engine with Automatic Instrumental Discovery
-- **Active Task:** [x] Phase 17 complete — Built automated YouTube instrumental discovery, Duet line partitioner, KaraokeTeleprompter, DuetSingerBadge, and PreGameLobby Karaoke integration.
+- **Current Phase:** Phase 18: Karaoke Runtime Hotfix & Tailscale CGNAT Domain Redirection
+- **Active Task:** [x] Phase 18 complete — Resolved Karaoke active line resolution error and added numerical IPv4 (Tailscale CGNAT + private LAN) redirect to `.sslip.io`.
 - **Last Updated:** 2026-11-25
 
 ---
 
 ## Roadmap & Milestones Checklist
+
+### Phase 18: Karaoke Runtime Hotfix & Tailscale CGNAT Domain Redirection
+- [x] Fix `TypeError: l.value.resolveActiveLine is not a function` in `KaraokeActiveArea.vue` by utilizing `SyncClockEngine.resolveState(...)`.
+- [x] Extend IP redirection middleware (`apps/web/server/middleware/domainRedirect.ts`) and client plugin (`domainRedirect.client.ts`) to match all numerical IPv4 addresses (including Tailscale `100.64.0.0/10` CGNAT block), seamlessly redirecting to `<ip>.sslip.io`.
+- [x] Verify Docker web container rebuild and test HTTP redirect headers with curl across Tailscale IP, LAN IP, and localhost.
+- [x] Ensure 0 Biome issues, 66 passing tests, and strict file length $\le 200$ lines.
 
 ### Phase 0: Repository Bootstrap & Agent Handoff Setup
 - [x] Run `git init` and configure `.gitignore` (Commit `944ae2d`)
