@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env*.local
+!.env.example
+
+# Build outputs
+.output/
+.nuxt/
+dist/
+coverage/
+
+# Local databases & storage
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+data/
+
+# Agent browser screenshots and baselines
+.mlai/browser/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Documentation source submodule / cache
+lyrica-docs/

@@ -1,0 +1,170 @@
+/* YoursTruly design tokens.
+ * One source of truth for colour, elevation and motion.
+ * Values are space-separated RGB channels so Tailwind opacity modifiers work:
+ *   --surface: 20 17 31  ->  bg-surface/80
+ * Dark is the default; <html class="light"> switches to the paper theme.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: page -> card -> raised -> control */
+  --bg: 9 8 15;
+  --surface: 20 17 31;
+  --surface-2: 28 24 42;
+  --surface-3: 39 34 56;
+  --line: 45 39 63;
+  --line-strong: 63 55 84;
+  --fg: 236 233 245;
+  --fg-strong: 255 255 255;
+  --fg-muted: 168 162 189;
+  --fg-faint: 134 128 153;
+
+  /* Brand: violet. The one accent block. */
+  --brand: 124 92 255;
+  --brand-strong: 99 66 235;
+  --brand-soft: 30 22 66;
+  --brand-fg: 196 181 253;
+  --brand-line: 74 52 148;
+  --on-brand: 255 255 255;
+
+  /* Accent: amber, reserved for active word, streak and hints. */
+  --accent: 255 196 61;
+  --accent-soft: 60 40 8;
+  --accent-fg: 255 214 128;
+  --accent-line: 140 95 20;
+  --accent-ink: 33 22 3;
+
+  --danger: 248 113 113;
+  --danger-soft: 58 18 22;
+  --danger-fg: 252 165 165;
+  --danger-line: 127 43 51;
+  --ok: 52 211 153;
+  --ok-soft: 9 46 38;
+  --ok-fg: 110 231 183;
+  --ok-line: 23 97 77;
+  --info: 125 211 252;
+  --info-line: 3 105 161;
+
+  /* Elevation + motion */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 18px 40px -20px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+}
+
+html.light {
+  color-scheme: light;
+
+  --bg: 249 248 244;
+  --surface: 255 255 255;
+  --surface-2: 246 244 238;
+  --surface-3: 238 235 226;
+  --line: 227 223 211;
+  --line-strong: 204 198 183;
+  --fg: 30 27 38;
+  --fg-strong: 12 10 16;
+  --fg-muted: 88 84 100;
+  --fg-faint: 113 109 124;
+
+  --brand: 91 52 232;
+  --brand-strong: 74 37 201;
+  --brand-soft: 239 234 254;
+  --brand-fg: 74 37 201;
+  --brand-line: 214 203 251;
+  --on-brand: 255 255 255;
+
+  --accent: 217 145 0;
+  --accent-soft: 255 243 214;
+  --accent-fg: 138 90 0;
+  --accent-line: 240 208 138;
+  --accent-ink: 33 22 3;
+
+  --danger: 220 38 38;
+  --danger-soft: 254 235 235;
+  --danger-fg: 180 35 24;
+  --danger-line: 245 198 194;
+  --ok: 4 140 100;
+  --ok-soft: 226 247 239;
+  --ok-fg: 6 111 80;
+  --ok-line: 167 229 208;
+  --info: 3 105 161;
+  --info-line: 125 211 252;
+
+  --shadow-card: 0 1px 2px rgb(24 20 12 / 0.06), 0 10px 26px -18px rgb(24 20 12 / 0.35);
+  --shadow-lift: 0 20px 44px -24px rgb(24 20 12 / 0.4), 0 2px 6px rgb(24 20 12 / 0.08);
+}
+
+html {
+  background-color: rgb(var(--bg));
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--fg));
+  font-feature-settings: "ss01" on;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base)
+    var(--ease-out);
+}
+
+::selection {
+  background-color: rgb(var(--brand));
+  color: rgb(var(--on-brand));
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.65rem 1rem;
+  border-radius: 0.75rem;
+  background: rgb(var(--brand));
+  color: rgb(var(--on-brand));
+  font-weight: 600;
+  transition: top var(--dur-fast) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  top: 0.75rem;
+}
+
+/* Numerals in data readouts must align */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" on;
+}
+
+/* Cursor affordances */
+button:not([disabled]),
+a[href],
+label[for],
+[role="button"] {
+  cursor: pointer;
+}
+
+button[disabled],
+input[disabled] {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
