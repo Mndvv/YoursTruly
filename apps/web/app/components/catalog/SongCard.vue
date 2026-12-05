@@ -26,7 +26,7 @@ const initial = computed(() => props.song.title.trim().charAt(0).toUpperCase() |
       >{{ initial }}</span>
       <img
         v-if="!thumbnailFailed"
-        :src="`https://i.ytimg.com/vi/${song.youtubeId}/hqdefault.jpg`"
+        :src="`/thumb/${song.youtubeId}`"
         :alt="`Cover for ${song.title}`"
         class="absolute inset-0 size-full object-cover text-transparent transition-transform duration-300 ease-out group-hover:scale-[1.04]"
         loading="lazy"

@@ -27,7 +27,7 @@ onMounted(() => {
         <img
           v-if="!coverFailed"
           ref="cover"
-          :src="`https://i.ytimg.com/vi/${props.song.youtubeId}/hqdefault.jpg`"
+          :src="`/thumb/${props.song.youtubeId}`"
           :alt="`Cover for ${props.song.title}`"
           class="absolute inset-0 size-full object-cover text-transparent"
           width="480"

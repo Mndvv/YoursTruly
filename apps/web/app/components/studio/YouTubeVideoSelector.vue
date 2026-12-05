@@ -121,7 +121,7 @@ function handleDirectSubmit() {
           <div class="flex items-center gap-3 min-w-0">
             <div class="relative w-28 h-16 sm:w-32 sm:h-20 bg-black rounded-lg overflow-hidden shrink-0">
               <img
-                :src="v.thumbnailUrl"
+                :src="`/thumb/${v.id}`"
                 :alt="v.title"
                 class="w-full h-full object-cover group-hover:scale-105 transition"
                 loading="lazy"
