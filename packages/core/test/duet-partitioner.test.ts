@@ -68,16 +68,63 @@ describe("DuetLinePartitioner", () => {
     ];
 
     const result = partitioner.partition(input);
-    // Chorus lines should be "both"
-    expect(result[4].singer).toBe("both");
-    expect(result[5].singer).toBe("both");
+    // Repeated chorus climax should be "both"
     expect(result[8].singer).toBe("both");
     expect(result[9].singer).toBe("both");
 
-    // Verses should alternate between singer 1 and 2
+    // First 4-line verse block goes to singer 1, next section starts with singer 2 and echoes to singer 1
     expect(result[0].singer).toBe(1);
     expect(result[1].singer).toBe(1);
-    expect(result[2].singer).toBe(2);
+    expect(result[4].singer).toBe(2);
+    expect(result[5].singer).toBe(1);
+  });
+
+  it("supports participation=0 (sing-along) and participation=100 (full solo)", () => {
+    const input: LyricLineData[] = [
+      makeLine("1", "Line one"),
+      makeLine("2", "Line two"),
+      makeLine("3", "Line three"),
+    ];
+
+    const singAlong = partitioner.partition(input, { participation: 0 });
+    expect(singAlong.every((l) => l.singer === "both")).toBe(true);
+
+    const fullSolo = partitioner.partition(input, { participation: 100 });
+    expect(fullSolo.every((l) => l.singer === 2)).toBe(true);
+  });
+
+  it("adapts stage share to participation setting (25% vs 75%)", () => {
+    const input: LyricLineData[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: String(idx + 1),
+      text: `Unique lyric line number ${idx + 1}`,
+      startMs: idx * 5000,
+      endMs: idx * 5000 + 3000,
+      transliteration: null,
+      words: [],
+    }));
+
+    const low = partitioner.partition(input, { participation: 25 });
+    const high = partitioner.partition(input, { participation: 75 });
+    const lowPlayerCount = low.filter((l) => l.singer === 2).length;
+    const highPlayerCount = high.filter((l) => l.singer === 2).length;
+
+    expect(lowPlayerCount).toBeLessThan(highPlayerCount);
+    expect(lowPlayerCount).toBeGreaterThan(0);
+    expect(highPlayerCount).toBeLessThan(input.length);
+  });
+
+  it("flips turns for call-and-response questions and short echoes", () => {
+    const input: LyricLineData[] = [
+      makeLine("1", "Where did you go last night?"),
+      makeLine("2", "I was waiting by the station"),
+      makeLine("3", "We walked through the rain all evening long"),
+      makeLine("4", "(all night)"),
+    ];
+
+    const result = partitioner.partition(input, { participation: 50 });
+    expect(result[0].singer).toBe(1);
+    expect(result[1].singer).toBe(2);
+    expect(result[2].singer).toBe(1);
     expect(result[3].singer).toBe(2);
   });
 });

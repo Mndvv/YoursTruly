@@ -4,6 +4,7 @@ import type { SongDetailDto } from "@yourstruly/contracts";
 import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
 import { computed, ref } from "vue";
 import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
+import DuetParticipationSelector from "../karaoke/DuetParticipationSelector.vue";
 import KaraokeModeBanner from "../karaoke/KaraokeModeBanner.vue";
 import AppButton from "../ui/AppButton.vue";
 import AppSwitch from "../ui/AppSwitch.vue";
@@ -18,6 +19,7 @@ interface Props {
   initialPauseMode?: PauseMode;
   initialIgnoreSymbols?: boolean;
   initialDebounceDoubleLetters?: boolean;
+  initialDuetParticipation?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -26,6 +28,7 @@ const props = withDefaults(defineProps<Props>(), {
   initialPauseMode: "verse_loop",
   initialIgnoreSymbols: true,
   initialDebounceDoubleLetters: true,
+  initialDuetParticipation: 50,
 });
 
 interface StartPayload {
@@ -34,6 +37,7 @@ interface StartPayload {
   pauseMode: PauseMode;
   ignoreSymbols: boolean;
   debounceDoubleLetters: boolean;
+  duetParticipation: number;
 }
 const emit = defineEmits<(e: "start", config: StartPayload) => void>();
 
@@ -42,12 +46,15 @@ const selectedDifficulty = ref<DifficultyLevel>(props.initialDifficulty);
 const selectedPauseMode = ref<PauseMode>(props.initialPauseMode);
 const selectedIgnoreSymbols = ref(props.initialIgnoreSymbols);
 const selectedDebounce = ref(props.initialDebounceDoubleLetters);
+const selectedDuetParticipation = ref(props.initialDuetParticipation);
 const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
 
 const isKaraokeMode = computed(
   () => selectedMode.value === "karaoke" || selectedMode.value === "duet",
 );
-const hasInstrumental = computed(() => Boolean(instrumentalId.value || props.song.instrumentalYoutubeId));
+const hasInstrumental = computed(() =>
+  Boolean(instrumentalId.value || props.song.instrumentalYoutubeId),
+);
 
 const difficultyOptions: Array<{
   level: DifficultyLevel;
@@ -63,8 +70,14 @@ const difficultyOptions: Array<{
 
 const summary = computed(() => {
   if (isKaraokeMode.value) {
-    const mode = selectedMode.value === "duet" ? "Duet" : "Karaoke";
-    return `${mode} · ${hasInstrumental.value ? "Instrumental" : "Guide vocals"}`;
+    if (selectedMode.value === "duet") {
+      const partLabel =
+        selectedDuetParticipation.value === 0
+          ? "Sing along"
+          : `${selectedDuetParticipation.value}% you`;
+      return `Duet · ${partLabel} · ${hasInstrumental.value ? "Instrumental" : "Guide vocals"}`;
+    }
+    return `Karaoke · ${hasInstrumental.value ? "Instrumental" : "Guide vocals"}`;
   }
   const level = difficultyOptions.find((d) => d.level === selectedDifficulty.value)?.label;
   const pause = { verse_loop: "Verse loop", strict: "Strict pause", continuous: "Continuous" }[
@@ -80,6 +93,7 @@ function handleStart() {
     pauseMode: isKaraokeMode.value ? "continuous" : selectedPauseMode.value,
     ignoreSymbols: selectedIgnoreSymbols.value,
     debounceDoubleLetters: selectedDebounce.value,
+    duetParticipation: selectedDuetParticipation.value,
   });
 }
 </script>
@@ -117,6 +131,11 @@ function handleStart() {
           :mode="selectedMode === 'duet' ? 'duet' : 'karaoke'"
           :has-instrumental="hasInstrumental"
           :is-searching="isSearching"
+        />
+
+        <DuetParticipationSelector
+          v-if="selectedMode === 'duet'"
+          v-model="selectedDuetParticipation"
         />
 
         <div v-if="!isKaraokeMode">

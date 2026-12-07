@@ -15,9 +15,12 @@ import KaraokeTrackStatus from "./KaraokeTrackStatus.vue";
 interface Props {
   song: SongDetailDto;
   gameMode: "karaoke" | "duet";
+  duetParticipation?: number;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  duetParticipation: 50,
+});
 defineEmits<(e: "exit") => void>();
 
 const {
@@ -40,9 +43,10 @@ const {
   currentTimeMs,
   onTimeUpdate,
   onPlayerReady,
+  onInstrumentalReady,
   onInstrumentalError,
   onPrimaryError,
-} = useKaraokeSession(props.song, props.gameMode);
+} = useKaraokeSession(props.song, props.gameMode, props.duetParticipation);
 </script>
 
 <template>
@@ -112,6 +116,7 @@ const {
           autoplay
           show-controls
           @timeupdate="onTimeUpdate"
+          @ready="onPlayerReady"
           @play="isPaused = false; onPlayerReady()"
           @pause="isPaused = true"
           @ended="$emit('exit')"
@@ -132,6 +137,7 @@ const {
           :volume="instrumentalVol"
           :is-paused="isPaused"
           autoplay
+          @ready="onInstrumentalReady"
           @error="onInstrumentalError"
         />
       </div>

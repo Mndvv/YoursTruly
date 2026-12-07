@@ -12,7 +12,13 @@ export function createSqliteDb(databasePath = ":memory:") {
   }
 
   const sqlite = new Database(databasePath);
-  sqlite.run("PRAGMA journal_mode = WAL;");
+  sqlite.run("PRAGMA busy_timeout = 5000;");
+  try {
+    sqlite.run("PRAGMA journal_mode = WAL;");
+  } catch {
+    // Fall back to rollback journal when WAL shared-memory fails (e.g. SQLITE_IOERR_SHMSIZE in containers).
+    sqlite.run("PRAGMA journal_mode = DELETE;");
+  }
   sqlite.run("PRAGMA foreign_keys = ON;");
 
   // Auto-init schema if not present

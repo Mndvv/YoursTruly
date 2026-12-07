@@ -7,6 +7,7 @@ import {
   type YTPlayerInstance,
   type YouTubePlayerProps,
   buildPlayerVars,
+  loadYouTubeIframeApi,
 } from "./youtubePlayerTypes";
 
 const props = withDefaults(defineProps<YouTubePlayerProps>(), {
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<YouTubePlayerProps>(), {
 
 const emit = defineEmits<{
   (e: "timeupdate", timeMs: number): void;
+  (e: "ready"): void;
   (e: "play"): void;
   (e: "pause"): void;
   (e: "ended"): void;
@@ -47,24 +49,27 @@ function pollTime() {
   animFrame = requestAnimationFrame(pollTime);
 }
 
-function initPlayer() {
-  const win = window as unknown as Record<string, unknown>;
-  const yt = win.YT as Record<string, unknown> | undefined;
-  if (!yt || !yt.Player) {
-    const tag = document.createElement("script");
-    tag.src = "https://www.youtube.com/iframe_api";
-    document.body.appendChild(tag);
-    win.onYouTubeIframeAPIReady = () => createPlayerInstance();
-  } else {
-    createPlayerInstance();
+async function initPlayer() {
+  await loadYouTubeIframeApi();
+  createPlayerInstance();
+}
+
+function destroyPlayer() {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = null;
   }
+  player?.destroy?.();
+  player = null;
 }
 
 function createPlayerInstance() {
+  if (!props.videoId) return;
   const win = window as unknown as Record<string, unknown>;
-  const YT = win.YT as { Player: new (id: string, opts: unknown) => YTPlayerInstance };
-  if (!YT || !YT.Player) return;
+  const YT = win.YT as { Player: new (id: string, opts: unknown) => YTPlayerInstance } | undefined;
+  if (!YT?.Player) return;
 
+  destroyPlayer();
   embedErrorCode.value = null;
   isAutoplayBlocked.value = false;
 
@@ -77,6 +82,9 @@ function createPlayerInstance() {
       onReady: () => {
         disableCaptions();
         if (props.volume !== undefined) player?.setVolume?.(props.volume);
+        if (props.isPaused) player?.pauseVideo?.();
+        else if (props.autoplay) player?.playVideo?.();
+        emit("ready");
       },
       onAutoplayBlocked: () => {
         isAutoplayBlocked.value = true;
@@ -137,7 +145,7 @@ watch(
 );
 watch(
   () => props.videoId,
-  () => createPlayerInstance(),
+  () => initPlayer(),
 );
 watch(
   () => props.volume,
@@ -147,10 +155,7 @@ watch(
 );
 
 onMounted(() => initPlayer());
-onBeforeUnmount(() => {
-  if (animFrame) cancelAnimationFrame(animFrame);
-  player?.destroy?.();
-});
+onBeforeUnmount(() => destroyPlayer());
 </script>
 
 <template>

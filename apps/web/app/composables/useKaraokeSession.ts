@@ -12,7 +12,11 @@ import { useInstrumentalAutoFetch } from "./useInstrumentalAutoFetch";
 type PlayerRef = InstanceType<typeof YouTubePlayer> | null;
 type GameMode = "karaoke" | "duet";
 
-export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
+export function useKaraokeSession(
+  song: SongDetailDto,
+  gameMode: GameMode,
+  initialParticipation = 50,
+) {
   const partitioner = new DuetLinePartitioner();
   const turnResolver = new DuetTurnResolver();
   const syncEngine = new SyncClockEngine();
@@ -23,6 +27,8 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
   const instrumentalFailed = ref(false);
   const primaryRef = ref<PlayerRef>(null);
   const instrumentalRef = ref<PlayerRef>(null);
+  const primaryReady = ref(false);
+  const instrumentalReady = ref(false);
 
   const { instrumentalId, isSearching } = useInstrumentalAutoFetch(song);
   const effectiveInstrumentalId = computed(
@@ -31,6 +37,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
 
   const useInstrumental = ref(Boolean(effectiveInstrumentalId.value));
   const duetModeType = ref<"artist_duet" | "full_instrumental">("artist_duet");
+  const duetParticipation = ref<number>(initialParticipation);
 
   watch(effectiveInstrumentalId, (id) => {
     if (id) {
@@ -54,7 +61,9 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
 
   const partitionedLines = computed<LyricLineData[]>(() => {
     const lines = song.lyricsData?.lines ?? [];
-    return gameMode === "duet" ? partitioner.partition(lines) : lines;
+    return gameMode === "duet"
+      ? partitioner.partition(lines, { participation: duetParticipation.value })
+      : lines;
   });
 
   const currentLine = computed<LyricLineData | null>(() => {
@@ -111,7 +120,8 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     }
   }
 
-  function onPlayerReady() {
+  function tryAttachSync() {
+    if (!isArtistDuet.value || !primaryReady.value || !instrumentalReady.value) return;
     if (!primaryRef.value || !instrumentalRef.value || instrumentalFailed.value) return;
     syncController.attach(
       {
@@ -131,6 +141,18 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     );
   }
 
+  function onPlayerReady() {
+    primaryReady.value = true;
+    tryAttachSync();
+  }
+
+  function onInstrumentalReady() {
+    instrumentalReady.value = true;
+    if (isPaused.value) instrumentalRef.value?.pause();
+    else instrumentalRef.value?.play();
+    tryAttachSync();
+  }
+
   onBeforeUnmount(() => syncController.detach());
 
   return {
@@ -140,6 +162,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     isPaused,
     useInstrumental,
     duetModeType,
+    duetParticipation,
     effectiveInstrumentalId,
     isArtistDuet,
     isInstrumentalActive,
@@ -153,6 +176,7 @@ export function useKaraokeSession(song: SongDetailDto, gameMode: GameMode) {
     activeDuetSinger,
     onTimeUpdate,
     onPlayerReady,
+    onInstrumentalReady,
     onInstrumentalError,
     onPrimaryError,
   };

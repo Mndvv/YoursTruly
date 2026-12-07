@@ -81,4 +81,22 @@ describe("Normalization Strategies", () => {
     expect(result.getLines().length).toBe(2);
     expect(result.getLines()[0].getStartMs()).toBeNull();
   });
+
+  it("caps line and word duration before an unmarked musical riff in LRC lyrics", () => {
+    const payload: LyricaDataPayload = {
+      source: "lrclib",
+      artist: "Neck Deep",
+      title: "December",
+      hasTimestamps: true,
+      lyrics: "[00:10.00] Last line before riff\n[00:35.00] First line after riff",
+    };
+
+    const result = normalizer.normalize(payload);
+    const lines = result.getLines();
+    expect(lines.length).toBe(2);
+    const firstEnd = lines[0].getEndMs() ?? 0;
+    expect(firstEnd).toBeLessThan(18000);
+    const words = lines[0].getWords();
+    expect(words[words.length - 1].getEndMs()).toBe(firstEnd);
+  });
 });

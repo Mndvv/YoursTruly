@@ -19,12 +19,14 @@ export class LineSyncedLyricaStrategy implements ILyricsNormalizationStrategy {
 
     const lines = rawLines.map((rawLine, lineIdx) => {
       const lineId = rawLine.id ?? `line_${lineIdx + 1}`;
-      const lineWords = this.tokenizeLine(lineId, rawLine);
+      const effectiveEndMs = this.resolveEffectiveEndMs(rawLine);
+      const boundedLine: LyricaLineItem = { ...rawLine, end_time: effectiveEndMs ?? undefined };
+      const lineWords = this.tokenizeLine(lineId, boundedLine);
 
       return new LyricLine({
         id: lineId,
         startMs: rawLine.start_time ?? null,
-        endMs: rawLine.end_time ?? null,
+        endMs: effectiveEndMs,
         text: rawLine.text,
         transliteration: romanizedLines[lineIdx] ?? null,
         words: lineWords,
@@ -76,30 +78,46 @@ export class LineSyncedLyricaStrategy implements ILyricsNormalizationStrategy {
     return [];
   }
 
+  private resolveEffectiveEndMs(rawLine: LyricaLineItem): number | null {
+    if (rawLine.end_time === undefined || rawLine.end_time === null) return null;
+    if (rawLine.start_time === undefined || rawLine.start_time === null) return rawLine.end_time;
+    const maxDuration = Math.max(7500, Math.round(this.estimateLineDurationMs(rawLine.text) * 1.4));
+    return Math.min(rawLine.end_time, rawLine.start_time + maxDuration);
+  }
+
+  private estimateLineDurationMs(text: string): number {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const chars = words.reduce((sum, w) => sum + w.length, 0);
+    return Math.min(6500, Math.max(1800, words.length * 480 + chars * 45));
+  }
+
   private parseLrcString(lrc: string): LyricaLineItem[] {
     const rawLines = lrc.split(/\r?\n/);
-    const parsed: { time: number; text: string }[] = [];
+    const parsed: { time: number; text: string; explicitEnd?: number }[] = [];
 
     for (const line of rawLines) {
       const match = line.match(/\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\](.*)/);
-      if (match) {
-        const min = Number.parseInt(match[1], 10);
-        const sec = Number.parseInt(match[2], 10);
-        const msRaw = match[3] ?? "0";
-        const ms = Number.parseInt(msRaw.padEnd(3, "0"), 10);
-        const time = (min * 60 + sec) * 1000 + ms;
-        const text = match[4].trim();
-        if (text) parsed.push({ time, text });
+      if (!match) continue;
+      const min = Number.parseInt(match[1], 10);
+      const sec = Number.parseInt(match[2], 10);
+      const ms = Number.parseInt((match[3] ?? "0").padEnd(3, "0"), 10);
+      const time = (min * 60 + sec) * 1000 + ms;
+      const text = match[4].trim();
+      if (text) {
+        parsed.push({ time, text });
+      } else if (parsed.length > 0 && parsed[parsed.length - 1].explicitEnd === undefined) {
+        parsed[parsed.length - 1].explicitEnd = time;
       }
     }
 
     return parsed.map((item, idx) => {
-      const nextTime = parsed[idx + 1]?.time ?? item.time + 4000;
+      const nextTime = item.explicitEnd ?? parsed[idx + 1]?.time ?? item.time + 4000;
+      const cappedEnd = Math.min(nextTime, item.time + this.estimateLineDurationMs(item.text));
       return {
         id: `lrc_${idx}`,
         text: item.text,
         start_time: item.time,
-        end_time: nextTime,
+        end_time: cappedEnd,
       };
     });
   }

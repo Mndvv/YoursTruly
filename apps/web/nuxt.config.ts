@@ -1,8 +1,4 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-// In dev the browser reaches the API through the same-origin proxy below,
-// so a localhost API base would point at the visitor's own machine.
-const devApiBase = process.env.NODE_ENV === "development" ? "" : undefined;
-
 export default defineNuxtConfig({
   compatibilityDate: "2024-11-01",
   future: {
@@ -15,12 +11,6 @@ export default defineNuxtConfig({
       "/api": { target: "http://localhost:4000/api", changeOrigin: true },
     },
   },
-  // The built server proxies /api to the Bun API so the app is same-origin in production.
-  routeRules: {
-    "/api/**": {
-      proxy: `${process.env.API_PROXY_TARGET || "http://127.0.0.1:4000"}/api/**`,
-    },
-  },
   vite: {
     server: {
       host: true,
@@ -30,7 +20,7 @@ export default defineNuxtConfig({
   css: ["~/assets/css/fonts.css", "~/assets/css/theme.css"],
   runtimeConfig: {
     public: {
-      apiBase: devApiBase ?? (process.env.NUXT_PUBLIC_API_BASE || ""),
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || "",
       turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || "",
     },
   },

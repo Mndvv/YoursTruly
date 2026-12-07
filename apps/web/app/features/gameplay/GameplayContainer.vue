@@ -5,9 +5,9 @@ import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
 import { computed, ref } from "vue";
 import type { PlayMode } from "../../components/game/GameModeSelector.vue";
 import GameplayGameArea from "../../components/game/GameplayGameArea.vue";
+import MobileKeyboardToolbar from "../../components/game/MobileKeyboardToolbar.vue";
 import PreGameLobby from "../../components/game/PreGameLobby.vue";
 import KaraokeActiveArea from "../../components/karaoke/KaraokeActiveArea.vue";
-import MobileKeyboardToolbar from "../../components/game/MobileKeyboardToolbar.vue";
 import YouTubePlayer from "../../components/player/YouTubePlayer.vue";
 import { useGameplaySession } from "../../composables/useGameplaySession";
 import { useVirtualKeyboard } from "../../composables/useVirtualKeyboard";
@@ -21,6 +21,7 @@ const router = useRouter();
 const isPaused = ref(false);
 const bannerNotice = ref<string | null>(null);
 const activePlayMode = ref<PlayMode>("choice");
+const activeDuetParticipation = ref<number>(50);
 const playerRef = ref<{ pause: () => void; play: () => void; seekTo: (s: number) => void } | null>(
   null,
 );
@@ -55,10 +56,12 @@ interface StartConfig {
   pauseMode: PauseMode;
   ignoreSymbols?: boolean;
   debounceDoubleLetters?: boolean;
+  duetParticipation?: number;
 }
 
 function onStartGame(c: StartConfig) {
   activePlayMode.value = c.mode;
+  if (c.duetParticipation !== undefined) activeDuetParticipation.value = c.duetParticipation;
   if (c.mode !== "karaoke" && c.mode !== "duet") game.gameMode.value = c.mode;
   game.difficulty.value = c.difficulty;
   game.pauseMode.value = c.pauseMode;
@@ -110,6 +113,7 @@ function replayCurrentLine() {
     :initial-pause-mode="game.pauseMode.value"
     :initial-ignore-symbols="game.ignoreSymbols.value"
     :initial-debounce-double-letters="game.debounceDoubleLetters.value"
+    :initial-duet-participation="activeDuetParticipation"
     @start="onStartGame"
   />
 
@@ -117,6 +121,7 @@ function replayCurrentLine() {
     v-else-if="isKaraoke"
     :song="song"
     :game-mode="activePlayMode === 'duet' ? 'duet' : 'karaoke'"
+    :duet-participation="activeDuetParticipation"
     @exit="exitToCatalog"
   />
 

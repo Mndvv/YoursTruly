@@ -45,6 +45,24 @@ describe("InstrumentalFinderService", () => {
           },
         ];
       }
+      if (query.includes("December")) {
+        return [
+          {
+            id: "wrong_hopeless",
+            title: "Call Me Hopeless, But Not Romantic (Instrumental Version)",
+            channel: "Off The Record - Topic",
+            duration: "3:29",
+            thumbnailUrl: "https://example.com/h.jpg",
+          },
+          {
+            id: "neckdeep_december",
+            title: "Neck Deep - December [Karaoke Instrumental]",
+            channel: "Core Karaoke",
+            duration: "3:45",
+            thumbnailUrl: "https://example.com/nd.jpg",
+          },
+        ];
+      }
       return [];
     },
   };
@@ -65,6 +83,12 @@ describe("InstrumentalFinderService", () => {
     // Verify candidates sort official instrumental first
     expect(result.candidates.length).toBeGreaterThan(0);
     expect(result.candidates[0].id).toBe("inst1234567");
+  });
+
+  it("rejects unrelated songs that only match a label word in artist", async () => {
+    const result = await finder.findInstrumental("December", "Hopeless Records");
+    expect(result.bestMatch?.id).toBe("neckdeep_december");
+    expect(result.candidates.some((c) => c.id === "wrong_hopeless")).toBe(false);
   });
 
   it("returns empty result on empty title", async () => {

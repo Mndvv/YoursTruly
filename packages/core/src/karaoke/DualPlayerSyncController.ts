@@ -45,6 +45,10 @@ export class DualPlayerSyncController {
     this.onFailed = onSecondaryFailed;
     this.primary.setVolume(this.targetPrimaryVol);
     this.secondary.setVolume(this.targetSecondaryVol);
+    const initialDriftMs = Math.abs(this.primary.getTimeMs() - this.secondary.getTimeMs());
+    if (initialDriftMs > 300) {
+      this.secondary.seekTo(this.primary.getTimeMs() / 1000);
+    }
     this.startSyncLoop();
   }
 

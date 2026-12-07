@@ -27,21 +27,17 @@ export class InstrumentalFinderService {
     const cleanArtist = artist.trim();
     if (!cleanTitle) return { bestMatch: null, candidates: [] };
 
-    const isShortTitle = cleanTitle.length <= 10 || cleanTitle.split(/\s+/).length <= 2;
     const queries = cleanArtist
       ? [
           `${cleanArtist} ${cleanTitle} instrumental`,
           `${cleanArtist} ${cleanTitle} off vocal`,
           `${cleanArtist} ${cleanTitle} karaoke`,
+          `${cleanTitle} instrumental`,
         ]
-      : [];
-
-    if (!isShortTitle || !cleanArtist) {
-      queries.push(`${cleanTitle} instrumental`, `${cleanTitle} off vocal`);
-    }
+      : [`${cleanTitle} instrumental`, `${cleanTitle} off vocal`];
 
     const allResults = await this.executeQueries(queries);
-    const scored = this.scoreAndDeduplicate(allResults, cleanArtist, targetDurationSec);
+    const scored = this.scoreAndDeduplicate(allResults, cleanArtist, cleanTitle, targetDurationSec);
 
     return {
       bestMatch: scored.length > 0 && scored[0].score >= 30 ? scored[0] : null,
@@ -64,6 +60,7 @@ export class InstrumentalFinderService {
   private scoreAndDeduplicate(
     items: YouTubeSearchResultDto[],
     cleanArtist: string,
+    cleanTitle: string,
     targetDurationSec?: number,
   ): InstrumentalCandidateDto[] {
     const seen = new Set<string>();
@@ -73,7 +70,7 @@ export class InstrumentalFinderService {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
 
-      const score = this.calculateScore(item, cleanArtist, targetDurationSec);
+      const score = this.calculateScore(item, cleanArtist, cleanTitle, targetDurationSec);
       if (score > 0) {
         scored.push({ ...item, score });
       }
@@ -85,17 +82,41 @@ export class InstrumentalFinderService {
   private calculateScore(
     item: YouTubeSearchResultDto,
     cleanArtist: string,
+    cleanTitle: string,
     targetSec?: number,
   ): number {
     const title = item.title.toLowerCase();
     const baseScore = this.getTitleRelevanceScore(title, item.channel.toLowerCase());
     if (baseScore <= 0) return 0;
 
-    const penalty = this.getCoverPenalty(title);
+    if (!this.matchesSongTitle(title, cleanTitle)) return 0;
+
+    const penalty = this.getCoverPenalty(title, cleanTitle.toLowerCase());
     const durationScore = this.getDurationScore(item.duration, targetSec);
     const artistScore = this.getArtistScore(item, cleanArtist);
 
-    return Math.max(0, baseScore - penalty + durationScore + artistScore);
+    return Math.max(0, baseScore + 50 - penalty + durationScore + artistScore);
+  }
+
+  private matchesSongTitle(candidateTitle: string, cleanTitle: string): boolean {
+    const normalizedTarget = cleanTitle
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!normalizedTarget) return false;
+
+    const normalizedCandidate = candidateTitle
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (normalizedCandidate.includes(normalizedTarget)) return true;
+
+    const words = normalizedTarget.split(" ").filter((w) => w.length > 1);
+    if (words.length === 0) return normalizedCandidate.includes(normalizedTarget);
+    const matched = words.filter((w) => normalizedCandidate.includes(w));
+    return matched.length >= Math.ceil(words.length * 0.75);
   }
 
   private getArtistScore(item: YouTubeSearchResultDto, cleanArtist: string): number {
@@ -119,7 +140,7 @@ export class InstrumentalFinderService {
       return 30;
     }
 
-    return -60;
+    return -30;
   }
 
   private getTitleRelevanceScore(title: string, channel: string): number {
@@ -134,8 +155,27 @@ export class InstrumentalFinderService {
     return score;
   }
 
-  private getCoverPenalty(title: string): number {
-    return /\b(vocal cover|cover|remix|acoustic cover|reaction|live)\b/i.test(title) ? 40 : 0;
+  private getCoverPenalty(title: string, originalTitle: string): number {
+    if (/\b(vocal cover|cover|remix|acoustic cover|reaction|live)\b/i.test(title)) {
+      return 45;
+    }
+    const variants = [
+      "acoustic",
+      "piano",
+      "lofi",
+      "lo-fi",
+      "slowed",
+      "reverb",
+      "nightcore",
+      "8-bit",
+      "sped up",
+      "orchestral",
+      "music box",
+    ];
+    const hasMismatchVariant = variants.some(
+      (v) => title.includes(v) && !originalTitle.includes(v),
+    );
+    return hasMismatchVariant ? 40 : 0;
   }
 
   private getDurationScore(duration?: string, targetSec?: number): number {
