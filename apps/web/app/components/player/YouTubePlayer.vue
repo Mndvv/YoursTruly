@@ -74,7 +74,10 @@ function createPlayerInstance() {
     videoId: props.videoId,
     playerVars: buildPlayerVars(props),
     events: {
-      onReady: () => disableCaptions(),
+      onReady: () => {
+        disableCaptions();
+        if (props.volume !== undefined) player?.setVolume?.(props.volume);
+      },
       onAutoplayBlocked: () => {
         isAutoplayBlocked.value = true;
       },
@@ -119,6 +122,9 @@ defineExpose({
   pause: () => player?.pauseVideo?.(),
   play: () => player?.playVideo?.(),
   seekTo: (s: number) => player?.seekTo?.(s, true),
+  getTimeMs: () => Math.round((player?.getCurrentTime?.() ?? 0) * 1000),
+  setVolume: (v: number) => player?.setVolume?.(v),
+  setPlaybackRate: (r: number) => player?.setPlaybackRate?.(r),
 });
 
 watch(
@@ -132,6 +138,12 @@ watch(
 watch(
   () => props.videoId,
   () => createPlayerInstance(),
+);
+watch(
+  () => props.volume,
+  (v) => {
+    if (v !== undefined) player?.setVolume?.(v);
+  },
 );
 
 onMounted(() => initPlayer());

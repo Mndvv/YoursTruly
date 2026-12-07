@@ -24,6 +24,8 @@ export function useSyncStudio(apiBase = "") {
   const lyricsData = ref<LyricsData | null>(null);
   const candidates = ref<LyricaCandidateDto[]>([]);
   const isSearchingLyrics = ref(false);
+  const instrumentalYoutubeId = ref<string | null>(null);
+  const isFindingInstrumental = ref(false);
 
   const tapSync = useStudioTapSync(lyricsData);
   const persistence = useStudioSongPersistence(apiBase);
@@ -44,7 +46,27 @@ export function useSyncStudio(apiBase = "") {
     isAutoDetectedLyricVideo.value = isLyric;
 
     currentStep.value = "lyrics";
-    await searchCandidates("", artistName.value, songTitle.value);
+    await Promise.all([
+      searchCandidates("", artistName.value, songTitle.value),
+      findInstrumentalTrack(),
+    ]);
+  }
+
+  async function findInstrumentalTrack() {
+    if (!songTitle.value) return;
+    isFindingInstrumental.value = true;
+    try {
+      const q = new URLSearchParams({ title: songTitle.value, artist: artistName.value || "" });
+      const res = await fetch(`${apiBase}/api/youtube/find-instrumental?${q.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.bestMatch?.id && !instrumentalYoutubeId.value) {
+        instrumentalYoutubeId.value = data.bestMatch.id;
+      }
+    } catch (_) {
+    } finally {
+      isFindingInstrumental.value = false;
+    }
   }
 
   async function searchCandidates(keyword?: string, artist?: string, song?: string) {
@@ -97,6 +119,7 @@ export function useSyncStudio(apiBase = "") {
     videoStartMs.value = song.videoStartMs;
     videoEndMs.value = song.videoEndMs;
     globalOffsetMs.value = song.globalOffsetMs;
+    instrumentalYoutubeId.value = song.instrumentalYoutubeId ?? null;
     lyricsData.value = song.lyricsData;
     isLyricVideo.value = Boolean(song.lyricsData?.isLyricVideo);
     isAutoDetectedLyricVideo.value = Boolean(song.lyricsData?.isLyricVideo);
@@ -109,6 +132,7 @@ export function useSyncStudio(apiBase = "") {
       isEditMode: persistence.isEditMode.value,
       songId: persistence.editingSongId.value,
       youtubeId: youtubeId.value,
+      instrumentalYoutubeId: instrumentalYoutubeId.value,
       title: songTitle.value || videoTitle.value,
       artist: artistName.value || "Unknown Artist",
       languageCode: languageCode.value,
@@ -138,6 +162,9 @@ export function useSyncStudio(apiBase = "") {
     lyricsData,
     candidates,
     isSearchingLyrics,
+    instrumentalYoutubeId,
+    isFindingInstrumental,
+    findInstrumentalTrack,
     isEditMode: persistence.isEditMode,
     editingSongId: persistence.editingSongId,
     editToken: persistence.editToken,

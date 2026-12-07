@@ -53,6 +53,7 @@ export class SqliteSongRepository implements ISongRepository {
       .values({
         id,
         youtubeId: dto.youtubeId,
+        instrumentalYoutubeId: dto.instrumentalYoutubeId ?? null,
         title: dto.title,
         artist: dto.artist,
         languageCode: dto.languageCode,
@@ -81,6 +82,9 @@ export class SqliteSongRepository implements ISongRepository {
 
     if (dto.title) updateValues.title = dto.title;
     if (dto.artist) updateValues.artist = dto.artist;
+    if (dto.instrumentalYoutubeId !== undefined) {
+      updateValues.instrumentalYoutubeId = dto.instrumentalYoutubeId;
+    }
     if (dto.languageCode) updateValues.languageCode = dto.languageCode;
     if (dto.videoStartMs !== undefined) updateValues.videoStartMs = dto.videoStartMs;
     if (dto.videoEndMs !== undefined) updateValues.videoEndMs = dto.videoEndMs;
@@ -112,6 +116,7 @@ export class SqliteSongRepository implements ISongRepository {
     const now = new Date().toISOString();
     const common = {
       youtubeId: song.youtubeId,
+      instrumentalYoutubeId: song.instrumentalYoutubeId ?? null,
       title: song.title,
       artist: song.artist,
       languageCode: song.languageCode,
@@ -145,6 +150,18 @@ export class SqliteSongRepository implements ISongRepository {
       .run();
   }
 
+  public async setInstrumental(
+    id: string,
+    instrumentalYoutubeId: string | null,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    this.db
+      .update(songsTable)
+      .set({ instrumentalYoutubeId, updatedAt: now })
+      .where(eq(songsTable.id, id))
+      .run();
+  }
+
   public async getEditTokenHash(id: string): Promise<string | null> {
     const rows = this.db
       .select({ hash: songsTable.editTokenHash })
@@ -164,6 +181,7 @@ export class SqliteSongRepository implements ISongRepository {
     return {
       id: row.id,
       youtubeId: row.youtubeId,
+      instrumentalYoutubeId: row.instrumentalYoutubeId,
       title: row.title,
       artist: row.artist,
       languageCode: row.languageCode,
@@ -179,7 +197,7 @@ export class SqliteSongRepository implements ISongRepository {
       videoStartMs: row.videoStartMs,
       videoEndMs: row.videoEndMs,
       globalOffsetMs: row.globalOffsetMs,
-      lyricsData: JSON.parse(row.lyricsDataJson),
+      lyricsData: JSON.parse(row.lyricsDataJson) as LyricsData,
     };
   }
 }

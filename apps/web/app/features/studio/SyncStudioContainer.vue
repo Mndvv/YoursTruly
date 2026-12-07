@@ -3,6 +3,7 @@ import { PhKey, PhPencilSimple } from "@phosphor-icons/vue";
 import { onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import YouTubePlayer from "../../components/player/YouTubePlayer.vue";
+import InstrumentalTrackSelector from "../../components/studio/InstrumentalTrackSelector.vue";
 import LyricCandidatePicker from "../../components/studio/LyricCandidatePicker.vue";
 import LyricVideoToggle from "../../components/studio/LyricVideoToggle.vue";
 import OffsetControl from "../../components/studio/OffsetControl.vue";
@@ -141,6 +142,12 @@ function onApplyCustom(lyrics: string) {
       <LyricVideoToggle
         v-model="studio.isLyricVideo.value"
         :is-auto-detected="studio.isAutoDetectedLyricVideo.value"
+      />
+
+      <InstrumentalTrackSelector
+        v-model="studio.instrumentalYoutubeId.value"
+        :is-finding="studio.isFindingInstrumental.value"
+        @retry="studio.findInstrumentalTrack"
       />
 
       <OffsetControl

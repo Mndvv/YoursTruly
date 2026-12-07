@@ -18,6 +18,9 @@ export function createSongsController(
     .get("/export", async () => {
       return songService.exportCatalogue();
     })
+    .post("/backfill-instrumentals", async () => {
+      return songService.backfillInstrumentals();
+    })
     .post(
       "/import",
       async ({ body, set }) => {

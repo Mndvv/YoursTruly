@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import {
-  PhArrowLeft,
-  PhCheck,
-  PhPenNib,
-  PhPlay,
-  PhShieldCheck,
-  PhSquaresFour,
-  PhTextbox,
-} from "@phosphor-icons/vue";
+import { PhArrowLeft, PhPlay, PhShieldCheck, PhTextbox } from "@phosphor-icons/vue";
 import type { SongDetailDto } from "@yourstruly/contracts";
 import type { DifficultyLevel, PauseMode } from "@yourstruly/core";
 import { computed, ref } from "vue";
+import { useInstrumentalAutoFetch } from "../../composables/useInstrumentalAutoFetch";
+import KaraokeModeBanner from "../karaoke/KaraokeModeBanner.vue";
 import AppButton from "../ui/AppButton.vue";
 import AppSwitch from "../ui/AppSwitch.vue";
+import GameModeSelector, { type PlayMode } from "./GameModeSelector.vue";
 import LobbySongCard from "./LobbySongCard.vue";
 import PauseModeSelector from "./PauseModeSelector.vue";
 
 interface Props {
   song: SongDetailDto;
-  initialMode?: "write" | "choice";
+  initialMode?: PlayMode;
   initialDifficulty?: DifficultyLevel;
   initialPauseMode?: PauseMode;
   initialIgnoreSymbols?: boolean;
@@ -34,7 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 interface StartPayload {
-  mode: "write" | "choice";
+  mode: PlayMode;
   difficulty: DifficultyLevel;
   pauseMode: PauseMode;
   ignoreSymbols: boolean;
@@ -42,16 +37,17 @@ interface StartPayload {
 }
 const emit = defineEmits<(e: "start", config: StartPayload) => void>();
 
-const selectedMode = ref<"write" | "choice">(props.initialMode);
+const selectedMode = ref<PlayMode>(props.initialMode);
 const selectedDifficulty = ref<DifficultyLevel>(props.initialDifficulty);
 const selectedPauseMode = ref<PauseMode>(props.initialPauseMode);
 const selectedIgnoreSymbols = ref(props.initialIgnoreSymbols);
 const selectedDebounce = ref(props.initialDebounceDoubleLetters);
+const { instrumentalId, isSearching } = useInstrumentalAutoFetch(props.song);
 
-const modes = [
-  { value: "choice" as const, label: "Choice", desc: "Pick 1 of 4 words", icon: PhSquaresFour },
-  { value: "write" as const, label: "Write", desc: "Type and auto-submit", icon: PhPenNib },
-];
+const isKaraokeMode = computed(
+  () => selectedMode.value === "karaoke" || selectedMode.value === "duet",
+);
+const hasInstrumental = computed(() => Boolean(instrumentalId.value || props.song.instrumentalYoutubeId));
 
 const difficultyOptions: Array<{
   level: DifficultyLevel;
@@ -66,19 +62,22 @@ const difficultyOptions: Array<{
 ];
 
 const summary = computed(() => {
-  const mode = modes.find((m) => m.value === selectedMode.value)?.label;
+  if (isKaraokeMode.value) {
+    const mode = selectedMode.value === "duet" ? "Duet" : "Karaoke";
+    return `${mode} · ${hasInstrumental.value ? "Instrumental" : "Guide vocals"}`;
+  }
   const level = difficultyOptions.find((d) => d.level === selectedDifficulty.value)?.label;
   const pause = { verse_loop: "Verse loop", strict: "Strict pause", continuous: "Continuous" }[
     selectedPauseMode.value
   ];
-  return `${mode} · ${level} · ${pause}`;
+  return `${selectedMode.value === "write" ? "Write" : "Choice"} · ${level} · ${pause}`;
 });
 
 function handleStart() {
   emit("start", {
     mode: selectedMode.value,
     difficulty: selectedDifficulty.value,
-    pauseMode: selectedPauseMode.value,
+    pauseMode: isKaraokeMode.value ? "continuous" : selectedPauseMode.value,
     ignoreSymbols: selectedIgnoreSymbols.value,
     debounceDoubleLetters: selectedDebounce.value,
   });
@@ -98,32 +97,17 @@ function handleStart() {
     <div class="mt-4 grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
       <LobbySongCard :song="song" class="animate-rise" />
 
-      <!-- Setup -->
       <div class="flex flex-col gap-5 animate-rise [animation-delay:80ms]">
-        <div>
-          <p id="mode-label" class="text-xs font-semibold uppercase tracking-[0.14em] text-fg-faint">How you answer</p>
-          <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="mode-label">
-            <button
-              v-for="mode in modes"
-              :key="mode.value"
-              type="button"
-              role="radio"
-              :aria-checked="selectedMode === mode.value"
-              class="flex min-h-[64px] items-center gap-2.5 rounded-xl border p-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              :class="selectedMode === mode.value ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2'"
-              @click="selectedMode = mode.value"
-            >
-              <component :is="mode.icon" :size="18" weight="bold" aria-hidden="true" class="shrink-0" :class="selectedMode === mode.value ? 'text-brand-fg' : 'text-fg-faint'" />
-              <span class="min-w-0">
-                <span class="block text-sm font-semibold" :class="selectedMode === mode.value ? 'text-fg-strong' : 'text-fg'">{{ mode.label }}</span>
-                <span class="mt-0.5 block truncate text-xs text-fg-muted">{{ mode.desc }}</span>
-              </span>
-              <PhCheck v-if="selectedMode === mode.value" :size="15" weight="bold" class="ml-auto shrink-0 text-brand-fg" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <GameModeSelector v-model="selectedMode" :has-instrumental="hasInstrumental" />
 
-        <div>
+        <KaraokeModeBanner
+          v-if="isKaraokeMode"
+          :mode="selectedMode === 'duet' ? 'duet' : 'karaoke'"
+          :has-instrumental="hasInstrumental"
+          :is-searching="isSearching"
+        />
+
+        <div v-if="!isKaraokeMode">
           <p id="difficulty-label" class="text-xs font-semibold uppercase tracking-[0.14em] text-fg-faint">Gaps per line</p>
           <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="difficulty-label">
             <button
@@ -152,9 +136,9 @@ function handleStart() {
           </div>
         </div>
 
-        <PauseModeSelector v-model="selectedPauseMode" />
+        <PauseModeSelector v-if="!isKaraokeMode" v-model="selectedPauseMode" />
 
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div v-if="!isKaraokeMode" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <AppSwitch v-model="selectedIgnoreSymbols" label="Ignore punctuation" description="don't matches dont">
             <PhTextbox :size="16" weight="bold" aria-hidden="true" class="shrink-0 text-fg-faint" />
           </AppSwitch>
@@ -167,11 +151,13 @@ function handleStart() {
           <div class="flex items-center gap-3">
             <div class="min-w-0 flex-1">
               <p class="truncate text-xs font-medium text-fg-faint">{{ summary }}</p>
-              <p class="mt-0.5 text-xs text-fg-muted">Space to pause · Esc to leave</p>
+              <p class="mt-0.5 text-xs text-fg-muted">
+                {{ isKaraokeMode ? "Lyrics stay on screen · Esc to leave" : "Space to pause · Esc to leave" }}
+              </p>
             </div>
             <AppButton size="lg" @click="handleStart">
               <PhPlay :size="16" weight="fill" aria-hidden="true" />
-              Start
+              {{ isKaraokeMode ? "Sing" : "Start" }}
             </AppButton>
           </div>
         </div>

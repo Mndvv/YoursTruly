@@ -18,6 +18,7 @@ export const LyricLineSchema = z.object({
   endMs: z.number().int().nonnegative().nullable(),
   text: z.string(),
   transliteration: z.string().nullable().default(null),
+  singer: z.union([z.literal(1), z.literal(2), z.literal("both")]).optional(),
   words: z.array(WordTokenSchema),
 });
 export type LyricLineData = z.infer<typeof LyricLineSchema>;

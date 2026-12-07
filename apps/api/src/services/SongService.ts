@@ -8,20 +8,36 @@ import {
   type SongSummaryDto,
   type UpdateSongDto,
 } from "@yourstruly/contracts";
+import { YouTubeTitleCleaner } from "@yourstruly/core";
 import type { ISongRepository } from "@yourstruly/db";
+import type { InstrumentalFinderService } from "./InstrumentalFinderService";
 import { TokenHashService } from "./TokenHashService";
 
 export class SongService {
   private readonly songRepo: ISongRepository;
   private readonly tokenService: TokenHashService;
+  private readonly instrumentalFinder?: InstrumentalFinderService;
+  private readonly titleCleaner = new YouTubeTitleCleaner();
 
-  constructor(songRepo: ISongRepository, tokenService?: TokenHashService) {
+  constructor(
+    songRepo: ISongRepository,
+    tokenService?: TokenHashService,
+    instrumentalFinder?: InstrumentalFinderService,
+  ) {
     this.songRepo = songRepo;
     this.tokenService = tokenService ?? new TokenHashService();
+    this.instrumentalFinder = instrumentalFinder;
   }
 
   public async getSong(id: string): Promise<SongDetailDto | null> {
-    return this.songRepo.findById(id);
+    const song = await this.songRepo.findById(id);
+    if (!song) return null;
+
+    if (!song.instrumentalYoutubeId && this.instrumentalFinder) {
+      await this.tryResolveInstrumental(song);
+    }
+
+    return song;
   }
 
   public async listSongs(limit = 50, offset = 0): Promise<SongSummaryDto[]> {
@@ -29,6 +45,16 @@ export class SongService {
   }
 
   public async createSong(dto: CreateSongDto): Promise<SongCreatedResponseDto> {
+    if (!dto.instrumentalYoutubeId && this.instrumentalFinder) {
+      const match = await this.searchInstrumental(
+        dto.title,
+        dto.artist,
+        dto.videoStartMs,
+        dto.videoEndMs,
+      );
+      if (match) dto.instrumentalYoutubeId = match;
+    }
+
     const rawToken = this.tokenService.generateToken();
     const tokenHash = this.tokenService.hashToken(rawToken);
 
@@ -106,5 +132,58 @@ export class SongService {
     }
 
     return { importedCount, skippedCount, errors };
+  }
+
+  public async backfillInstrumentals(): Promise<{ updated: number; total: number }> {
+    if (!this.instrumentalFinder) return { updated: 0, total: 0 };
+    const songs = await this.songRepo.exportAll();
+    const missing = songs.filter((s) => !s.instrumentalYoutubeId);
+    let updated = 0;
+
+    for (const song of missing) {
+      const resolved = await this.tryResolveInstrumental(song);
+      if (resolved) updated++;
+    }
+
+    return { updated, total: missing.length };
+  }
+
+  private async tryResolveInstrumental(song: SongDetailDto): Promise<boolean> {
+    if (!this.instrumentalFinder) return false;
+    try {
+      const match = await this.searchInstrumental(
+        song.title,
+        song.artist,
+        song.videoStartMs,
+        song.videoEndMs,
+      );
+      if (match) {
+        await this.songRepo.setInstrumental(song.id, match);
+        song.instrumentalYoutubeId = match;
+        return true;
+      }
+    } catch {
+      // Discovery is best-effort: a failed lookup must not break playback.
+    }
+    return false;
+  }
+
+  private async searchInstrumental(
+    title: string,
+    artist: string,
+    startMs = 0,
+    endMs?: number | null,
+  ): Promise<string | null> {
+    if (!this.instrumentalFinder) return null;
+    const clean = this.titleCleaner.clean(title, artist);
+    const searchTitle = clean.song || title;
+    const searchArtist = clean.artist || artist;
+    const targetSec = endMs && startMs ? Math.round((endMs - startMs) / 1000) : undefined;
+    const result = await this.instrumentalFinder.findInstrumental(
+      searchTitle,
+      searchArtist,
+      targetSec,
+    );
+    return result.bestMatch?.id ?? null;
   }
 }

@@ -8,6 +8,7 @@ export interface YouTubePlayerProps {
   showControls?: boolean;
   disableScrubbing?: boolean;
   isBlurred?: boolean;
+  volume?: number;
 }
 
 export interface YTPlayerInstance {
@@ -17,6 +18,7 @@ export interface YTPlayerInstance {
   seekTo?: (seconds: number, allowSeekAhead?: boolean) => void;
   destroy?: () => void;
   setPlaybackRate?: (rate: number) => void;
+  setVolume?: (volume: number) => void;
   unMute?: () => void;
   unloadModule?: (module: string) => void;
   setOption?: (module: string, option: string, value: unknown) => void;

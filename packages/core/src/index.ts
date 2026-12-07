@@ -29,6 +29,12 @@ export * from "./gameplay/ChoiceDistractorGenerator";
 export * from "./gameplay/WordHintHelper";
 export * from "./gameplay/GameplayScorer";
 
+// Karaoke
+export * from "./karaoke/DuetLinePartitioner";
+export * from "./karaoke/DuetTurnResolver";
+export * from "./karaoke/DualPlayerSyncController";
+export * from "./karaoke/RealtimeVocalStripperEngine";
+
 // Transliteration
 export * from "./transliteration/ITransliterationProvider";
 export * from "./transliteration/TransliterationResolver";

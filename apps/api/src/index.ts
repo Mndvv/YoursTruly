@@ -9,6 +9,7 @@ import { LyricaGateway } from "./gateways/LyricaGateway";
 import { YouTubeGateway } from "./gateways/YouTubeGateway";
 import { RateLimitGuard } from "./middlewares/RateLimitGuard";
 import { TurnstileGuard } from "./middlewares/TurnstileGuard";
+import { InstrumentalFinderService } from "./services/InstrumentalFinderService";
 import { SongService } from "./services/SongService";
 
 export function createApp(
@@ -16,10 +17,12 @@ export function createApp(
 ) {
   const db = createSqliteDb(dbPath);
   const songRepo = new SqliteSongRepository(db);
-  const songService = new SongService(songRepo);
 
   const lyricaGateway = new LyricaGateway(process.env.LYRICA_BASE_URL);
   const youtubeGateway = new YouTubeGateway();
+  const instrumentalFinder = new InstrumentalFinderService(youtubeGateway);
+
+  const songService = new SongService(songRepo, undefined, instrumentalFinder);
 
   const lyricaRateLimiter = new RateLimitGuard({ maxRequests: 15, windowMs: 60000 });
   const songRateLimiter = new RateLimitGuard({ maxRequests: 10, windowMs: 60000 });
@@ -43,7 +46,7 @@ export function createApp(
     )
     .get("/health", () => ({ status: "ok", timestamp: new Date().toISOString() }))
     .use(createLyricsController(lyricaGateway, lyricaRateLimiter))
-    .use(createYouTubeController(youtubeGateway))
+    .use(createYouTubeController(youtubeGateway, instrumentalFinder))
     .use(createSongsController(songService, turnstileGuard, songRateLimiter));
 }
 

@@ -1,9 +1,9 @@
 # PROGRESS.md — Single Source of Truth
 
 ## Current State
-- **Current Phase:** Phase 15: Mobile YouTube Iframe Embed Optimization & Error 150 Recovery
-- **Active Task:** [x] Phase 15 complete — Configured mobile playsinline, origin & strict-origin referrer, plus YouTubeErrorOverlay fallback for videos with disabled embedding
-- **Last Updated:** 2026-11-24
+- **Current Phase:** Phase 23: Karaoke & Duet modes ported onto the design-token UI
+- **Active Task:** [x] Karaoke/duet, instrumental discovery, studio picker and token-styled karaoke screen
+- **Last Updated:** 2026-12-07
 
 ---
 
