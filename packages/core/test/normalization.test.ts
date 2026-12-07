@@ -99,4 +99,33 @@ describe("Normalization Strategies", () => {
     const words = lines[0].getWords();
     expect(words[words.length - 1].getEndMs()).toBe(firstEnd);
   });
+
+  it("sanitizes already-stored line-synced lyrics that have stretched musical-riff gaps", () => {
+    const sanitized = LineSyncedLyricaStrategy.sanitizeLineSyncedData({
+      source: "lrclib",
+      syncLevel: "line",
+      hasTransliteration: false,
+      lines: [
+        {
+          id: "l1",
+          text: "It's been a long, lonely December",
+          startMs: 143030,
+          endMs: 159530,
+          transliteration: null,
+          words: [
+            { id: "w1", text: "It's", startMs: 143030, endMs: 145000, isGapEligible: true },
+            { id: "w2", text: "been", startMs: 145000, endMs: 147000, isGapEligible: true },
+            { id: "w3", text: "a", startMs: 147000, endMs: 148000, isGapEligible: false },
+            { id: "w4", text: "long,", startMs: 148000, endMs: 151000, isGapEligible: true },
+            { id: "w5", text: "lonely", startMs: 151000, endMs: 155000, isGapEligible: true },
+            { id: "w6", text: "December", startMs: 155000, endMs: 159530, isGapEligible: true },
+          ],
+        },
+      ],
+    });
+
+    const line = sanitized.lines[0];
+    expect(line.endMs).toBeLessThan(150000);
+    expect(line.words[line.words.length - 1].endMs).toBe(line.endMs);
+  });
 });

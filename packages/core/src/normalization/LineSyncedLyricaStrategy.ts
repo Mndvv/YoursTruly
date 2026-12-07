@@ -1,4 +1,9 @@
-import type { LyricaDataPayload, LyricaLineItem } from "@yourstruly/contracts";
+import type {
+  LyricaDataPayload,
+  LyricaLineItem,
+  SongLyricsData,
+  WordTokenData,
+} from "@yourstruly/contracts";
 import { LyricLine } from "../domain/LyricLine";
 import { SongLyrics } from "../domain/SongLyrics";
 import { WordToken } from "../domain/WordToken";
@@ -76,6 +81,45 @@ export class LineSyncedLyricaStrategy implements ILyricsNormalizationStrategy {
       return this.parseLrcString(payload.lyrics);
     }
     return [];
+  }
+
+  public static sanitizeLineSyncedData(data: SongLyricsData): SongLyricsData {
+    if (data.syncLevel !== "line") return data;
+    const strategy = new LineSyncedLyricaStrategy();
+    const lines = data.lines.map((line) => strategy.sanitizeStoredLine(line));
+    return { ...data, lines };
+  }
+
+  private sanitizeStoredLine(
+    line: SongLyricsData["lines"][number],
+  ): SongLyricsData["lines"][number] {
+    if (line.startMs === null || line.endMs === null) return line;
+    const maxDuration = Math.max(7500, Math.round(this.estimateLineDurationMs(line.text) * 1.4));
+    if (line.endMs - line.startMs <= maxDuration) return line;
+
+    const cappedEndMs = line.startMs + this.estimateLineDurationMs(line.text);
+    const words = this.reinterpolateStoredWords(line.words, line.startMs, cappedEndMs);
+    return { ...line, endMs: cappedEndMs, words };
+  }
+
+  private reinterpolateStoredWords(
+    words: WordTokenData[],
+    startMs: number,
+    endMs: number,
+  ): WordTokenData[] {
+    if (words.length === 0) return words;
+    const totalDuration = Math.max(endMs - startMs, words.length * 200);
+    const totalChars = words.reduce((sum, w) => sum + w.text.length, 0) || 1;
+    let currentStart = startMs;
+
+    return words.map((w, idx) => {
+      const wordDuration = Math.round(totalDuration * (w.text.length / totalChars));
+      const wordEnd =
+        idx === words.length - 1 ? endMs : Math.min(endMs, currentStart + wordDuration);
+      const updated = { ...w, startMs: currentStart, endMs: wordEnd };
+      currentStart = wordEnd;
+      return updated;
+    });
   }
 
   private resolveEffectiveEndMs(rawLine: LyricaLineItem): number | null {

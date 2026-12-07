@@ -8,7 +8,7 @@ import {
   type SongSummaryDto,
   type UpdateSongDto,
 } from "@yourstruly/contracts";
-import { YouTubeTitleCleaner } from "@yourstruly/core";
+import { LineSyncedLyricaStrategy, YouTubeTitleCleaner } from "@yourstruly/core";
 import type { ISongRepository } from "@yourstruly/db";
 import type { InstrumentalFinderService } from "./InstrumentalFinderService";
 import { TokenHashService } from "./TokenHashService";
@@ -37,7 +37,10 @@ export class SongService {
       await this.tryResolveInstrumental(song);
     }
 
-    return song;
+    return {
+      ...song,
+      lyricsData: LineSyncedLyricaStrategy.sanitizeLineSyncedData(song.lyricsData),
+    };
   }
 
   public async listSongs(limit = 50, offset = 0): Promise<SongSummaryDto[]> {
