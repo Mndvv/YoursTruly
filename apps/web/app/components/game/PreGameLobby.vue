@@ -94,7 +94,19 @@ function handleStart() {
       Catalog
     </NuxtLink>
 
-    <div class="mt-4 grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
+    <ClientOnly>
+      <template #fallback>
+        <div class="mt-4 grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10" aria-hidden="true">
+          <div class="min-h-[420px] animate-pulse rounded-2xl border border-line bg-surface" />
+          <div class="flex flex-col gap-3">
+            <div class="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
+            <div class="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
+            <div class="h-20 animate-pulse rounded-2xl border border-line bg-surface" />
+          </div>
+        </div>
+      </template>
+
+      <div class="mt-4 grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
       <LobbySongCard :song="song" class="animate-rise" />
 
       <div class="flex flex-col gap-5 animate-rise [animation-delay:80ms]">
@@ -163,5 +175,6 @@ function handleStart() {
         </div>
       </div>
     </div>
+    </ClientOnly>
   </div>
 </template>
